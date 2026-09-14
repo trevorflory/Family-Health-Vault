@@ -51,6 +51,10 @@ export default function RootLayout() {
           options={{ title: 'Weekly Sunday Overview' }}
         />
         <Stack.Screen
+          name="sandbox/index"
+          options={{ title: 'QA Sandbox' }}
+        />
+        <Stack.Screen
           name="sandbox/aiTest"
           options={{ title: 'Local LLM Sandbox' }}
         />

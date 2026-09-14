@@ -19,9 +19,18 @@
 - `app/patient/[id]/uploadDoc.tsx` — OCR capture + verification UI
 - `app/patient/[id]/voiceDebrief.tsx` — post-visit voice debrief UI
 - `app/sandbox/aiTest.tsx` — local Ollama / SaMD sandbox UI
+- `app/sandbox/index.tsx` — QA core-loop sandbox (digest / SBAR / FOI / 811)
+- `utils/mockSeeder.ts` — SQLite dummy Dad/Child profile seeder
 - `app/patient/[id]/emergencyPass.tsx` — emergency QR + wallet card
 - `types/db.ts` — SQLite row/schema types (`MedicalEvents`)
 - `db/` — SQLite schema + repository helpers
+
+## QA sandbox rules
+
+1. `seedLocalSandboxData()` must create Dad (78) CKD/T2DM + 4 meds + SHA lab mock and Child (4) SK vaccines.
+2. Sandbox actions exercise real services (digest, FOI, 811, SBAR) — no fake stubs for core loops.
+3. Digest trigger must surface the push alert payload for verification.
+4. Keep seed fixtures unit-testable without SQLite where possible.
 
 ## Emergency pass rules
 

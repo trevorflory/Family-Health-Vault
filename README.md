@@ -4,6 +4,13 @@ Expo/React Native companion for Canadian FOI / Access to Information medical rec
 
 ## Modules
 
+### QA Local Testing Sandbox
+
+- `utils/mockSeeder.ts` — Dad (78) / Child (4) SQLite seed fixtures
+- `utils/sandboxFlows.ts` — digest / SBAR / SK HIPA FOI / 811 one-click runners
+- `services/sbarNote.ts` — Dad SBAR HTML + `expo-print` PDF
+- `app/sandbox/index.tsx` — QA console for core loops
+
 ### Emergency Offline Pass
 
 - `services/emergencyPass.ts` — `generateEmergencyQR()` + wallet-card PDF HTML/`expo-print`

@@ -18,6 +18,14 @@ export default function HomeScreen() {
       </Text>
 
       <Text style={styles.section}>Developer sandbox</Text>
+      <Link href="/sandbox" asChild>
+        <Pressable style={styles.row}>
+          <Text style={styles.rowTitle}>QA core-loop sandbox</Text>
+          <Text style={styles.rowMeta}>
+            Seed Dad/Child · digest · SBAR · SK HIPA FOI · 811 script
+          </Text>
+        </Pressable>
+      </Link>
       <Link href="/sandbox/aiTest" asChild>
         <Pressable style={styles.row}>
           <Text style={styles.rowTitle}>Local LLM bridge test</Text>

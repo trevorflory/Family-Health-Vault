@@ -131,6 +131,23 @@ On generate → save/update as `DRAFT`. On dispatch → set `DISPATCHED`.
 - Production cloud LLM routing
 - Clinical decision support
 
+## Module: QA Local Testing Sandbox
+
+### Goals
+
+- Seed local SQLite with realistic dummy profiles via `utils/mockSeeder.ts`:
+  - **Dad (78)**: Stage 3 CKD, Type 2 Diabetes, 4 active medications, mock Saskatchewan Health Authority lab PDF.
+  - **Child (4)**: Vaccine records aligned with the SK provincial schedule.
+- Provide `app/sandbox/index.tsx` one-click loops:
+  1. Run Daily Digest Generator → verify push alert payload
+  2. Synthesize Dad's SBAR Note → 1-page PDF preview
+  3. Generate SK HIPA FOI Request → printable legal PDF
+  4. Trigger 811 Call Script → flustered-caregiver teleprompter
+
+### Non-goals
+
+- Production telemetry / remote QA farms
+
 ## Module: Emergency Offline Pass
 
 ### Goals

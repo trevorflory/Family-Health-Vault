@@ -46,13 +46,29 @@ export const PATIENT_VAULT: Record<string, PatientVaultProfile> = {
     activeMedications: [
       { name: 'Metformin', dose: '500mg', frequency: 'twice daily' },
       { name: 'Ramipril', dose: '5mg', frequency: 'daily' },
-      null,
-      { name: 'Vitamin D', dose: undefined, frequency: null },
+      { name: 'Atorvastatin', dose: '20mg', frequency: 'nightly' },
+      { name: 'Vitamin D', dose: '1000 IU', frequency: 'daily' },
     ],
     recentEvents: ['UTI treated with antibiotics 2 weeks ago'],
     historicalMarkers: [
       'Patient has stage 3 CKD; monitor for dehydration',
       'Baseline mild confusion reported by family on busy days',
+    ],
+  },
+  'pt-leo-04': {
+    patientId: 'pt-leo-04',
+    fullName: 'Leo Ellis',
+    ageYears: 4,
+    sex: 'male',
+    relationshipLabel: 'son',
+    chronicConditions: [],
+    activeMedications: [
+      { name: "Children's multivitamin", dose: '1 chewable', frequency: 'daily' },
+    ],
+    recentEvents: ['Completed Saskatchewan 4-year immunization visit'],
+    historicalMarkers: [
+      'DTaP-IPV + MMRV boosters on SK provincial schedule',
+      'No known drug allergies on file',
     ],
   },
   'pt-child-09': {

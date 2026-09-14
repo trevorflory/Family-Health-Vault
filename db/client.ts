@@ -3,11 +3,12 @@ import {
   HEALTHCARE_DB_NAME,
   MEDICAL_EVENTS_TABLE_DDL,
 } from '../types/db';
+import { PATIENT_PROFILES_TABLE_DDL } from '../types/patientProfile';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 /**
- * Shared local SQLite handle. Ensures MedicalEvents (and FOIRequests) exist.
+ * Shared local SQLite handle. Ensures MedicalEvents, PatientProfiles, FOIRequests.
  */
 export async function getHealthcareDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
@@ -16,6 +17,7 @@ export async function getHealthcareDb(): Promise<SQLite.SQLiteDatabase> {
       await db.execAsync(`
         PRAGMA journal_mode = WAL;
         ${MEDICAL_EVENTS_TABLE_DDL}
+        ${PATIENT_PROFILES_TABLE_DDL}
         CREATE TABLE IF NOT EXISTS FOIRequests (
           id TEXT PRIMARY KEY NOT NULL,
           patientId TEXT NOT NULL,
