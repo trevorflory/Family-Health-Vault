@@ -15,7 +15,15 @@
 - `data/` — static templates (health authorities, legal copy, patient vault)
 - `app/patient/[id]/foiWizard.tsx` — FOI wizard UI
 - `app/patient/[id]/call811Prep.tsx` — 811 caregiver script prep UI
+- `app/digest/daily.tsx` / `app/digest/weekly.tsx` — caregiver digest dashboards
 - `db/` — SQLite schema + repository helpers
+
+## Digest / notification rules
+
+1. `compileDailyDigest` / `compileWeeklyDigest` scan Aging Parent + Child + Self household profiles.
+2. Daily scan includes meds today, appointments ≤72h with prep alerts, FOI pending >30 days, missing labs.
+3. Notifications: daily 07:00 and Sunday 16:00 via `expo-notifications`; deep-link to `/digest/daily` or `/digest/weekly`.
+4. Keep digest compilation pure/testable with an injectable `now` clock; mock `expo-notifications` in unit tests.
 
 ## 811 Call Assistant rules
 

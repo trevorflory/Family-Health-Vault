@@ -26,6 +26,14 @@ export default function RootLayout() {
           name="patient/[id]/call811Prep"
           options={{ title: '811 Call Prep' }}
         />
+        <Stack.Screen
+          name="digest/daily"
+          options={{ title: 'Daily Morning Digest' }}
+        />
+        <Stack.Screen
+          name="digest/weekly"
+          options={{ title: 'Weekly Sunday Overview' }}
+        />
       </Stack>
     </>
   );

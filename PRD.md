@@ -2,7 +2,7 @@
 
 ## Overview
 
-This Expo/React Native healthcare companion helps patients and authorized caregivers manage Canadian health-record workflows: Freedom of Information (FOI) / Access to Information requests, and contextual prep for provincial nurse triage lines (Health811 ON, 811 SK, and peers).
+This Expo/React Native healthcare companion helps adult sandwich-generation caregivers manage Canadian health-record workflows: morning/weekly digests across dependants, Freedom of Information (FOI) / Access to Information requests, and contextual prep for provincial nurse triage lines (Health811 ON, 811 SK, and peers).
 
 ## Module: 811 Call Assistant (Contextual Summarizer)
 
@@ -22,7 +22,18 @@ This Expo/React Native healthcare companion helps patients and authorized caregi
 
 - Acuity scoring, differential diagnosis, medication dosing advice, or disposition decisions.
 
-## Module: Automated FOI / Access to Information Requests
+## Module: Caregiver Digests (Sandwich Generation)
+
+### Goals
+
+- Compile a **Daily Morning Digest** across Aging Parents, Children, and Self: meds due today, appointments within 72 hours (with preparation alerts such as SBAR print reminders), and overdue tasks (FOI pending > 30 days, missing lab uploads).
+- Compile a **Weekly Sunday Overview**: 7-day vital trends, medication adherence rates, and upcoming week schedule.
+- Schedule local notifications via `expo-notifications`: daily at **07:00**, weekly Sundays at **16:00**, deep-linking to `app/digest/daily` and `app/digest/weekly`.
+
+### UI
+
+- `app/digest/daily.tsx` — section cards per dependant with quick actions: Mark Meds Given, Export Visit SBAR, Review FOI Status.
+- `app/digest/weekly.tsx` — trend and schedule overview for Sunday planning.
 
 ## Module: Automated FOI / Access to Information Requests
 

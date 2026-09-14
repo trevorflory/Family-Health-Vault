@@ -13,9 +13,27 @@ export default function HomeScreen() {
     <View style={styles.container}>
       <Text style={styles.brand}>Healthcare App</Text>
       <Text style={styles.lede}>
-        Canadian FOI record requests and caregiver 811 call prep — summaries
-        only, never diagnoses.
+        Sandwich-generation digests, Canadian FOI requests, and caregiver 811
+        call prep — summaries only, never diagnoses.
       </Text>
+
+      <Text style={styles.section}>Caregiver digests</Text>
+      <Link href="/digest/daily" asChild>
+        <Pressable style={styles.row}>
+          <Text style={styles.rowTitle}>Daily Morning Digest</Text>
+          <Text style={styles.rowMeta}>
+            Meds · 72h visits · overdue FOI/labs · 7:00 AM alert
+          </Text>
+        </Pressable>
+      </Link>
+      <Link href="/digest/weekly" asChild>
+        <Pressable style={styles.row}>
+          <Text style={styles.rowTitle}>Weekly Sunday Overview</Text>
+          <Text style={styles.rowMeta}>
+            Vitals · adherence · next week · Sunday 4:00 PM alert
+          </Text>
+        </Pressable>
+      </Link>
 
       <Text style={styles.section}>Patients</Text>
       {DEMO_PATIENTS.map((p) => (

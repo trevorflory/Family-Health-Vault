@@ -4,6 +4,13 @@ Expo/React Native companion for Canadian FOI / Access to Information medical rec
 
 ## Modules
 
+### Caregiver Digests (Sandwich Generation)
+
+- `services/digestEngine.ts` — `compileDailyDigest()` / `compileWeeklyDigest()`
+- `services/notificationScheduler.ts` — local pushes at 7:00 AM daily and 4:00 PM Sundays (`expo-notifications`)
+- `app/digest/daily.tsx` / `app/digest/weekly.tsx` — deep-link dashboards
+- `data/caregiverHousehold.ts` — demo household (Dad 78 Saskatoon, Leo 4 Regina, Self)
+
 ### 811 Call Assistant
 
 - `services/triage811Engine.ts` — `generate811Script()` contextual summarizer (no diagnosis / no prescribing)
