@@ -58,6 +58,7 @@ export const PATIENT_VAULT: Record<string, PatientVaultProfile> = {
   'pt-leo-04': {
     patientId: 'pt-leo-04',
     fullName: 'Leo Ellis',
+    preferredName: 'Leo',
     ageYears: 4,
     sex: 'male',
     relationshipLabel: 'son',
@@ -65,10 +66,14 @@ export const PATIENT_VAULT: Record<string, PatientVaultProfile> = {
     activeMedications: [
       { name: "Children's multivitamin", dose: '1 chewable', frequency: 'daily' },
     ],
-    recentEvents: ['Completed Saskatchewan 4-year immunization visit'],
+    recentEvents: [
+      'Completed Saskatchewan 4-year immunization visit',
+      'Well-child visit prep — immunization booklet needed',
+    ],
     historicalMarkers: [
       'DTaP-IPV + MMRV boosters on SK provincial schedule',
       'No known drug allergies on file',
+      'Up to date on scheduled childhood vaccines through age 3',
     ],
   },
   'pt-child-09': {
@@ -81,23 +86,6 @@ export const PATIENT_VAULT: Record<string, PatientVaultProfile> = {
     activeMedications: [],
     recentEvents: ['Completed childhood vaccinations on schedule'],
     historicalMarkers: ['No known drug allergies on file'],
-  },
-  'pt-leo-04': {
-    patientId: 'pt-leo-04',
-    fullName: 'Leo Ellis',
-    preferredName: 'Leo',
-    ageYears: 4,
-    sex: 'male',
-    relationshipLabel: 'son',
-    chronicConditions: [],
-    activeMedications: [
-      { name: "Children's multivitamin", dose: '1 chewable', frequency: 'daily' },
-    ],
-    recentEvents: ['Well-child visit prep — immunization booklet needed'],
-    historicalMarkers: [
-      'No known drug allergies on file',
-      'Up to date on scheduled childhood vaccines through age 3',
-    ],
   },
   'pt-self-01': {
     patientId: 'pt-self-01',
