@@ -52,10 +52,11 @@ Expo/React Native companion for Canadian FOI / Access to Information medical rec
 
 ### 1-Page SBAR Summarizer
 
-- `services/sbarEngine.ts` — `compileSBAR()` educational context summarizer (no diagnosis / no prescribing)
+- `services/sbarEngine.ts` — async `compileSBAR()` educational context summarizer; folds MedicalEvents via `summarizeMedicalEvents` (no diagnosis / no prescribing)
 - `services/sbarTemplate.ts` / `services/sbarGenerator.ts` — one-page HTML → PDF via `expo-print`
-- `app/patient/[id]/sbarExport.tsx` — visit reason, caregiver notes, preview, share PDF
+- `app/patient/[id]/sbarExport.tsx` — visit reason, caregiver notes, vault-source list, preview, share PDF
 - Digest **Export Visit SBAR** deep-links here with `appointmentId`
+- Sandbox seed includes Dad SHA lab OCR + visit debrief MedicalEvents for SBAR demos
 
 ### 811 Call Assistant
 

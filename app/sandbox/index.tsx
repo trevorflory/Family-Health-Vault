@@ -126,7 +126,8 @@ export default function SandboxHomeScreen() {
       {seedResult ? (
         <Text style={styles.ok}>
           Seeded {seedResult.profiles.map((p) => p.displayName).join(' · ')}.
-          Lab event {seedResult.labEventId}. {seedResult.vaccineNote}
+          Lab {seedResult.labEventId} · visit debrief{' '}
+          {seedResult.visitDebriefEventId}. {seedResult.vaccineNote}
         </Text>
       ) : null}
 

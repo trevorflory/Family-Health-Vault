@@ -45,11 +45,12 @@ export default function SbarExportScreen() {
     if (!patientId || !canGenerate) return;
     try {
       setBusy(true);
-      const compiled = compileSBAR(patientId, {
+      const compiled = await compileSBAR(patientId, {
         visitReason: visitReason.trim(),
         caregiverNotes: caregiverNotes.trim() || undefined,
         appointmentId:
           typeof appointmentId === 'string' ? appointmentId : undefined,
+        includeMedicalEvents: true,
       });
       setDoc(compiled);
       const uri = await generateSBARPDF(compiled);
@@ -151,6 +152,21 @@ export default function SbarExportScreen() {
       {doc ? (
         <View style={styles.previewCard}>
           <Text style={styles.previewLabel}>Preview</Text>
+          {doc.sourceEventSummaries.length > 0 ? (
+            <>
+              <Text style={styles.sectionLabel}>Vault sources included</Text>
+              {doc.sourceEventSummaries.map((line) => (
+                <Text key={line} style={styles.bullet}>
+                  • {line}
+                </Text>
+              ))}
+            </>
+          ) : (
+            <Text style={styles.body}>
+              No CONFIRMED / PENDING_REVIEW MedicalEvents on file for this
+              patient yet. Vault profile context still fills Background.
+            </Text>
+          )}
           <Text style={styles.sectionLabel}>Situation</Text>
           <Text style={styles.body}>{doc.sections.situation}</Text>
           <Text style={styles.sectionLabel}>Background</Text>

@@ -30,12 +30,13 @@ This Expo/React Native healthcare companion helps adult sandwich-generation care
 ### Goals
 
 - Compile Situation / Background / Assessment / Recommendation from patient vault + optional appointment + caregiver debrief text (Whisper stand-in).
+- Pull CONFIRMED / PENDING_REVIEW `MedicalEvents` (`VISIT_DEBRIEF`, OCR `LAB_RESULT` / `PRESCRIPTION`) into Background and Assessment via `compileSBAR` (async; injectable for tests).
 - Export a printable one-page PDF via `expo-print` and share via `expo-sharing`.
 - Wire digest **Export Visit SBAR** and patient-home CTAs to `app/patient/[id]/sbarExport.tsx`.
 
 ### Non-goals (this slice)
 
-- On-device Whisper / OCR ingestion, SBAR SQLite history, or cloud backup.
+- SBAR SQLite history or cloud backup (MedicalEvents remain the source of truth for OCR / visit debriefs).
 
 ## Module: 811 Call Assistant (Contextual Summarizer)
 

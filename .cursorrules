@@ -41,12 +41,13 @@
 2. Assessment = caregiver observations/concerns; Recommendation = questions + documents to bring.
 3. Reuse `formatActiveMedications` from the 811 engine; tolerate nullish dose/frequency.
 4. Resolve optional `appointmentId` via `getHousehold` / household schedules — do not invent a parallel appointment fixture.
-5. `generateSBARPDF` returns an `expo-print` URI (or base64 fallback); no SQLite persistence in this slice.
-6. Always attach `SBAR_REGULATORY_NOTICE` to engine output and UI.
+5. `compileSBAR` is async: load CONFIRMED/PENDING_REVIEW MedicalEvents (or inject `options.medicalEvents` in tests); fold VISIT_DEBRIEF → Assessment and OCR labs/Rx → Background with SaMD-safe wording.
+6. `generateSBARPDF` returns an `expo-print` URI (or base64 fallback); no separate SBAR SQLite table — MedicalEvents are the persistence source.
+7. Always attach `SBAR_REGULATORY_NOTICE` to engine output and UI; surface `sourceEventSummaries` in the export preview.
 
 ## QA sandbox rules
 
-1. `seedLocalSandboxData()` must create Dad (78) CKD/T2DM + 4 meds + SHA lab mock and Child (4) SK vaccines.
+1. `seedLocalSandboxData()` must create Dad (78) CKD/T2DM + 4 meds + SHA lab mock + visit debrief MedicalEvent and Child (4) SK vaccines.
 2. Sandbox actions exercise real services (digest, FOI, 811, SBAR) — no fake stubs for core loops.
 3. Digest trigger must surface the push alert payload for verification.
 4. Keep seed fixtures unit-testable without SQLite where possible.

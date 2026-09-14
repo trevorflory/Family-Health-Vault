@@ -4,6 +4,12 @@ jest.mock('expo-print', () => ({
   printToFileAsync: (...args: unknown[]) => printToFileAsync(...args),
 }));
 
+jest.mock('../db/medicalEvents', () => ({
+  listMedicalEventsForPatient: jest.fn(async () => []),
+  saveMedicalEvent: jest.fn(),
+  getMedicalEventById: jest.fn(async () => null),
+}));
+
 import { compileSBAR } from '../services/sbarEngine';
 import { generateSBARPDF } from '../services/sbarGenerator';
 
@@ -14,10 +20,15 @@ describe('generateSBARPDF', () => {
 
   it('returns the expo-print file URI', async () => {
     printToFileAsync.mockResolvedValueOnce({ uri: 'file:///tmp/sbar.pdf' });
-    const doc = compileSBAR('pt-7801', {
-      visitReason: 'Nephrology follow-up',
-      appointmentId: 'appt-dad-gp',
-    });
+    const doc = await compileSBAR(
+      'pt-7801',
+      {
+        visitReason: 'Nephrology follow-up',
+        appointmentId: 'appt-dad-gp',
+        includeMedicalEvents: false,
+      },
+      { now: new Date('2026-09-14T12:00:00.000Z') },
+    );
     await expect(generateSBARPDF(doc)).resolves.toBe('file:///tmp/sbar.pdf');
     expect(printToFileAsync).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -31,16 +42,22 @@ describe('generateSBARPDF', () => {
     printToFileAsync
       .mockResolvedValueOnce({ uri: '' })
       .mockResolvedValueOnce({ uri: '', base64: 'JVBERi0x' });
-    const doc = compileSBAR('pt-leo-04', {
-      visitReason: 'Well-child visit',
-    });
+    const doc = await compileSBAR(
+      'pt-leo-04',
+      { visitReason: 'Well-child visit', includeMedicalEvents: false },
+      { now: new Date('2026-09-14T12:00:00.000Z') },
+    );
     await expect(generateSBARPDF(doc)).resolves.toBe(
       'data:application/pdf;base64,JVBERi0x',
     );
   });
 
   it('rejects incomplete SBAR documents', async () => {
-    const doc = compileSBAR('pt-7801', { visitReason: 'Visit' });
+    const doc = await compileSBAR(
+      'pt-7801',
+      { visitReason: 'Visit', includeMedicalEvents: false },
+      { now: new Date('2026-09-14T12:00:00.000Z') },
+    );
     await expect(
       generateSBARPDF({
         ...doc,

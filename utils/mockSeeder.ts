@@ -54,12 +54,13 @@ export interface SeedResult {
   caregiverId: string;
   profiles: Array<{ id: string; displayName: string; role: string }>;
   labEventId: string;
+  visitDebriefEventId: string;
   vaccineNote: string;
 }
 
 /**
  * Populate local SQLite with realistic sandwich-generation dummy profiles:
- * Dad (78) CKD/T2DM + 4 meds + SHA lab PDF mock; Child (4) SK vaccine record.
+ * Dad (78) CKD/T2DM + 4 meds + SHA lab PDF mock + visit debrief; Child (4) SK vaccine record.
  */
 export async function seedLocalSandboxData(): Promise<SeedResult> {
   const dad = await upsertPatientProfile({
@@ -140,6 +141,31 @@ export async function seedLocalSandboxData(): Promise<SeedResult> {
     status: 'CONFIRMED',
   });
 
+  const visitDebrief = await saveMedicalEvent({
+    id: 'me_seed_visit_debrief_dad',
+    patientId: SEED_DAD_ID,
+    kind: 'VISIT_DEBRIEF',
+    sourceUri: 'mock://voice/dad-nephrology-debrief.m4a',
+    rawText:
+      'Nephrology talked about ankle swelling and evening fatigue. Keep Metformin. Bring blister pack next time.',
+    parsed: {
+      eventType: 'VISIT_DEBRIEF',
+      discussionSummary:
+        'Nephrology discussed ankle swelling and evening fatigue; caregiver to monitor both before next labs.',
+      dosageChanges: [
+        {
+          medicationName: 'Metformin',
+          changeDescription: 'Continue current dose pending next labs',
+        },
+      ],
+      actionItems: [
+        'Bring blister pack to next visit',
+        'Note evening ankle size for clinician',
+      ],
+    },
+    status: 'CONFIRMED',
+  });
+
   const sha = getFacilityById('sk-sha');
   if (!sha) {
     throw new Error('Missing Saskatchewan Health Authority template (sk-sha)');
@@ -152,6 +178,7 @@ export async function seedLocalSandboxData(): Promise<SeedResult> {
       { id: child.id, displayName: child.displayName, role: child.role },
     ],
     labEventId: labEvent.id,
+    visitDebriefEventId: visitDebrief.id,
     vaccineNote: `${CHILD_SK_VACCINES.length} SK schedule vaccines seeded for Child (4)`,
   };
 }

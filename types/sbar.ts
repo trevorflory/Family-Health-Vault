@@ -11,6 +11,11 @@ export interface SBARInput {
   caregiverNotes?: string;
   /** Optional household appointment id (e.g. appt-dad-gp). */
   appointmentId?: string;
+  /**
+   * When true (default), pull CONFIRMED/PENDING_REVIEW MedicalEvents
+   * (VISIT_DEBRIEF, LAB_RESULT, PRESCRIPTION) into the SBAR.
+   */
+  includeMedicalEvents?: boolean;
 }
 
 export interface SBARAppointmentContext {
@@ -36,5 +41,9 @@ export interface SBARDocument {
   appointment: SBARAppointmentContext | null;
   sections: SBARSections;
   documentsToBring: string[];
+  /** MedicalEvents ids that contributed context. */
+  sourceEventIds: string[];
+  /** Short human labels for UI (e.g. "CONFIRMED lab: eGFR 55"). */
+  sourceEventSummaries: string[];
   regulatoryNotice: string;
 }
