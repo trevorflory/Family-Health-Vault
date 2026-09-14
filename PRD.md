@@ -2,7 +2,20 @@
 
 ## Overview
 
-This Expo/React Native healthcare companion helps adult sandwich-generation caregivers manage Canadian health-record workflows: morning/weekly digests across dependants, one-page physician-ready SBAR visit summaries, Freedom of Information (FOI) / Access to Information requests, and contextual prep for provincial nurse triage lines (Health811 ON, 811 SK, and peers).
+This Expo/React Native healthcare companion helps adult sandwich-generation caregivers manage Canadian health-record workflows: morning/weekly digests across dependants, one-page physician-ready SBAR visit summaries, multi-generational proxy access, Freedom of Information (FOI) / Access to Information requests, and contextual prep for provincial nurse triage lines (Health811 ON, 811 SK, and peers).
+
+## Module: Multi-Generational Granular Proxy Access
+
+### Goals
+
+- Tiered roles: **Primary POA/Delegate**, **Sibling Care Coordinator**, and **Time-Limited Emergency Pass** (links to existing emergency QR flow).
+- Immutable append-only access logging for grant, revoke, permission checks, and age-out events.
+- Digital **age-out hand-off** when a dependant reaches consent age (demo default 16): parental `PRIMARY_POA` grants move to `AGED_OUT` without erasing history.
+- UI at `app/patient/[id]/proxyAccess.tsx` for grants, invite sibling, permission checks, and hand-off.
+
+### Non-goals (this slice)
+
+- Cloud multi-user sync, real identity verification, or replacing the emergency crypto QR module.
 
 ## Module: 1-Page Physician-Ready SBAR Summarizer
 
@@ -22,7 +35,7 @@ This Expo/React Native healthcare companion helps adult sandwich-generation care
 
 ### Non-goals (this slice)
 
-- On-device Whisper / OCR ingestion, SBAR SQLite history, proxy sharing, or cloud backup.
+- On-device Whisper / OCR ingestion, SBAR SQLite history, or cloud backup.
 
 ## Module: 811 Call Assistant (Contextual Summarizer)
 

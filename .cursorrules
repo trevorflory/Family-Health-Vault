@@ -23,8 +23,17 @@
 - `app/sandbox/index.tsx` — QA core-loop sandbox (digest / SBAR / FOI / 811)
 - `utils/mockSeeder.ts` — SQLite dummy Dad/Child profile seeder
 - `app/patient/[id]/emergencyPass.tsx` — emergency QR + wallet card
+- `app/patient/[id]/proxyAccess.tsx` — proxy roles, access log, age-out hand-off
 - `types/db.ts` — SQLite row/schema types (`MedicalEvents`)
 - `db/` — SQLite schema + repository helpers
+
+## Proxy access rules
+
+1. Roles: `PRIMARY_POA`, `SIBLING_COORDINATOR`, `EMERGENCY_PASS` with fixed permission sets from `ROLE_PERMISSIONS`.
+2. Access log is append-only — revoke/age-out must never delete prior entries.
+3. `EMERGENCY_PASS` grants require `expiresAt`; expired grants deny checks.
+4. Age-out hand-off marks parental `PRIMARY_POA` grants `AGED_OUT` at consent age (default 16); demo may force for younger profiles.
+5. Wire Emergency Pass CTA to existing `emergencyPass` screen rather than reimplementing QR crypto.
 
 ## SBAR summarizer rules
 

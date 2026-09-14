@@ -11,6 +11,12 @@ Expo/React Native companion for Canadian FOI / Access to Information medical rec
 - `services/sbarNote.ts` — Dad SBAR HTML + `expo-print` PDF
 - `app/sandbox/index.tsx` — QA console for core loops
 
+### Multi-Generational Proxy Access
+
+- `types/proxyAccess.ts` / `data/proxyGrants.ts` — roles, permissions, demo household grants
+- `services/proxyAccessEngine.ts` — grant/revoke, permission checks, immutable access log, age-out hand-off
+- `app/patient/[id]/proxyAccess.tsx` — manage proxies, invite sibling, age-out, link to Emergency Pass
+
 ### Emergency Offline Pass
 
 - `services/emergencyPass.ts` — `generateEmergencyQR()` + wallet-card PDF HTML/`expo-print`

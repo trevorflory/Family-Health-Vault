@@ -8,8 +8,9 @@ export default function PatientScreen() {
     <View style={styles.container}>
       <Text style={styles.title}>Patient {id}</Text>
       <Text style={styles.lede}>
-        Prepare an 811 triage call, export a 1-page visit SBAR, upload records,
-        or request a complete chart package from a provincial health authority.
+        Prepare an 811 triage call, export a visit SBAR, manage proxy access,
+        upload records, or request a chart package from a provincial health
+        authority.
       </Text>
 
       <Link href={`/patient/${id}/call811Prep`} asChild>
@@ -39,6 +40,12 @@ export default function PatientScreen() {
       <Link href={`/patient/${id}/emergencyPass`} asChild>
         <Pressable style={styles.emergencyCta}>
           <Text style={styles.emergencyCtaText}>Emergency Pass / Wallet Card</Text>
+        </Pressable>
+      </Link>
+
+      <Link href={`/patient/${id}/proxyAccess`} asChild>
+        <Pressable style={styles.secondaryCta}>
+          <Text style={styles.secondaryCtaText}>Proxy Access & Age-Out</Text>
         </Pressable>
       </Link>
 

@@ -47,6 +47,10 @@ export default function RootLayout() {
           }}
         />
         <Stack.Screen
+          name="patient/[id]/proxyAccess"
+          options={{ title: 'Proxy Access' }}
+        />
+        <Stack.Screen
           name="digest/daily"
           options={{ title: 'Daily Morning Digest' }}
         />

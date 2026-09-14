@@ -15,8 +15,8 @@ export default function HomeScreen() {
     <View style={styles.container}>
       <Text style={styles.brand}>Healthcare App</Text>
       <Text style={styles.lede}>
-        Sandwich-generation digests, 1-page visit SBAR exports, Canadian FOI
-        requests, and caregiver 811 call prep — summaries only, never diagnoses.
+        Sandwich-generation digests, visit SBAR exports, proxy access, Canadian
+        FOI requests, and caregiver 811 call prep — summaries only, never diagnoses.
       </Text>
 
       <Text style={styles.section}>Developer sandbox</Text>
