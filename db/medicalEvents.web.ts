@@ -2,12 +2,23 @@ import type {
   MedicalEventRecord,
   SaveMedicalEventInput,
 } from '../types/db';
+import {
+  clearSessionMap,
+  loadSessionMap,
+  persistSessionMap,
+} from './webSessionMap';
 
 /**
- * Web in-memory MedicalEvents store.
- * Avoids expo-sqlite / wa-sqlite.wasm under Metro web.
+ * Web MedicalEvents store (sessionStorage-backed).
+ * Avoids expo-sqlite / wa-sqlite.wasm under Metro web and survives
+ * full-document navigations between Sandbox seed and SBAR export.
  */
-const memoryStore = new Map<string, MedicalEventRecord>();
+const STORAGE_KEY = 'healthcare.web.medicalEvents.v1';
+const memoryStore = loadSessionMap<MedicalEventRecord>(STORAGE_KEY);
+
+function persist(): void {
+  persistSessionMap(STORAGE_KEY, memoryStore);
+}
 
 function newId(): string {
   return `me_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
@@ -33,6 +44,7 @@ export async function saveMedicalEvent(
   };
 
   memoryStore.set(id, record);
+  persist();
   return record;
 }
 
@@ -52,4 +64,5 @@ export async function getMedicalEventById(
 
 export function __resetMedicalEventsForTests(): void {
   memoryStore.clear();
+  clearSessionMap(STORAGE_KEY);
 }

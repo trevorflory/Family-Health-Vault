@@ -3,12 +3,22 @@ import type {
   SeedMedication,
   SeedVaccine,
 } from '../types/patientProfile';
+import {
+  clearSessionMap,
+  loadSessionMap,
+  persistSessionMap,
+} from './webSessionMap';
 
 /**
- * Web in-memory PatientProfiles store.
+ * Web PatientProfiles store (sessionStorage-backed).
  * Avoids expo-sqlite / wa-sqlite.wasm under Metro web.
  */
-const memoryStore = new Map<string, PatientProfileRecord>();
+const STORAGE_KEY = 'healthcare.web.patientProfiles.v1';
+const memoryStore = loadSessionMap<PatientProfileRecord>(STORAGE_KEY);
+
+function persist(): void {
+  persistSessionMap(STORAGE_KEY, memoryStore);
+}
 
 export async function upsertPatientProfile(
   input: Omit<PatientProfileRecord, 'createdAt' | 'updatedAt'> & {
@@ -36,6 +46,7 @@ export async function upsertPatientProfile(
   };
 
   memoryStore.set(record.id, record);
+  persist();
   return record;
 }
 
@@ -71,4 +82,5 @@ export function parseVaccinesJson(json: string): SeedVaccine[] {
 
 export function __resetPatientProfilesForTests(): void {
   memoryStore.clear();
+  clearSessionMap(STORAGE_KEY);
 }

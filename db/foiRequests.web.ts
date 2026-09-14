@@ -3,13 +3,22 @@ import type {
   FOIRequestRecord,
   FOIRequestStatus,
 } from '../types/foiPayload';
+import {
+  clearSessionMap,
+  loadSessionMap,
+  persistSessionMap,
+} from './webSessionMap';
 
 /**
- * Web demo persistence for FOI requests.
- * Avoids expo-sqlite / wa-sqlite.wasm (broken under Metro web) while keeping
- * the same API surface as db/foiRequests.ts for native.
+ * Web demo persistence for FOI requests (sessionStorage-backed).
+ * Avoids expo-sqlite / wa-sqlite.wasm under Metro web.
  */
-const memoryStore = new Map<string, FOIRequestRecord>();
+const STORAGE_KEY = 'healthcare.web.foiRequests.v1';
+const memoryStore = loadSessionMap<FOIRequestRecord>(STORAGE_KEY);
+
+function persist(): void {
+  persistSessionMap(STORAGE_KEY, memoryStore);
+}
 
 function newId(): string {
   return `foi_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
@@ -43,6 +52,7 @@ export async function saveFOIRequest(
   };
 
   memoryStore.set(id, record);
+  persist();
   return record;
 }
 
@@ -63,4 +73,5 @@ export async function getFOIRequestById(
 /** Test helper — clears in-memory FOI rows. */
 export function __resetFOIDbForTests(): void {
   memoryStore.clear();
+  clearSessionMap(STORAGE_KEY);
 }
