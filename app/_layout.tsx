@@ -1,0 +1,28 @@
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+
+export default function RootLayout() {
+  return (
+    <>
+      <StatusBar style="dark" />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: '#0f3d3e' },
+          headerTintColor: '#f4f7f5',
+          headerTitleStyle: { fontWeight: '600' },
+          contentStyle: { backgroundColor: '#f4f7f5' },
+        }}
+      >
+        <Stack.Screen name="index" options={{ title: 'Healthcare App' }} />
+        <Stack.Screen
+          name="patient/[id]/index"
+          options={{ title: 'Patient' }}
+        />
+        <Stack.Screen
+          name="patient/[id]/foiWizard"
+          options={{ title: 'FOI Record Request' }}
+        />
+      </Stack>
+    </>
+  );
+}

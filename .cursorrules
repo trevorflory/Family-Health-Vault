@@ -1,0 +1,36 @@
+# Healthcare App — Agent Conventions
+
+## Stack
+
+- Expo SDK 57 + React Native + TypeScript (strict)
+- Expo Router file-based navigation under `app/`
+- `expo-print` for PDF generation
+- `expo-sqlite` for local persistence
+- Prefer pure functions for legal/template logic so they are Jest-testable without native modules
+
+## Paths
+
+- `types/` — shared domain types (no React imports)
+- `services/` — side-effectful and pure domain services
+- `data/` — static templates (health authorities, legal copy)
+- `app/patient/[id]/foiWizard.tsx` — FOI wizard UI
+- `db/` — SQLite schema + repository helpers
+
+## FOI module rules
+
+1. Always source facility addresses from `data/healthAuthorities.ts` templates.
+2. Legal declaration text must invoke the act for the selected jurisdiction (PHIPA / HIPA / HIA / FIPPA-PIPA).
+3. `generateFOIPDF` returns a print URI or base64 string from `expo-print`.
+4. Persist via `FOIRequests` with status `DRAFT` or `DISPATCHED` only.
+5. Do not log raw PHN/HIN values.
+6. Keep wizard steps explicit; do not collapse Step 3 (authority proof) into Step 2.
+
+## Testing
+
+- Unit-test HTML/legal template builders without mocking Expo when possible.
+- Smoke-test wizard wiring with lightweight Jest + mocks for `expo-print` / SQLite.
+
+## Commits
+
+- Feature work on `cursor/<name>-0174` branches.
+- Prefer small, descriptive commits focused on the FOI slice.

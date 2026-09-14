@@ -1,0 +1,78 @@
+import { Link } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+const DEMO_PATIENTS = [
+  { id: 'pt-1001', name: 'Avery Chen', dob: '1968-04-12' },
+  { id: 'pt-2044', name: 'Jordan Okonkwo', dob: '1975-11-03' },
+];
+
+export default function HomeScreen() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.brand}>Healthcare App</Text>
+      <Text style={styles.lede}>
+        Automated FOI / Access to Information requests for Canadian health
+        records.
+      </Text>
+
+      <Text style={styles.section}>Patients</Text>
+      {DEMO_PATIENTS.map((p) => (
+        <Link
+          key={p.id}
+          href={`/patient/${p.id}`}
+          asChild
+        >
+          <Pressable style={styles.row}>
+            <Text style={styles.rowTitle}>{p.name}</Text>
+            <Text style={styles.rowMeta}>DOB {p.dob} · {p.id}</Text>
+          </Pressable>
+        </Link>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    padding: 24,
+    gap: 12,
+  },
+  brand: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#0f3d3e',
+    letterSpacing: -0.5,
+  },
+  lede: {
+    fontSize: 16,
+    color: '#355556',
+    marginBottom: 12,
+    lineHeight: 22,
+  },
+  section: {
+    marginTop: 8,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#5a7374',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  row: {
+    backgroundColor: '#ffffff',
+    borderRadius: 10,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#d5e2e2',
+  },
+  rowTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: '#143536',
+  },
+  rowMeta: {
+    marginTop: 4,
+    color: '#5a7374',
+    fontSize: 13,
+  },
+});
