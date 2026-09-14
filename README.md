@@ -1,8 +1,44 @@
 # Healthcare App
 
-Expo/React Native companion for Canadian FOI / Access to Information medical record requests.
+Expo/React Native companion for Canadian sandwich-generation caregivers: FOI requests, 1-page SBAR visit summaries, 811 prep, digests, OCR / voice debriefs, emergency pass, and proxy access.
 
-## Modules
+## Prerequisites
+
+- **Node.js 20+** (22 LTS is fine) and npm
+- A **clone of this repository** on your machine  
+  If this Cloud Agent project has not been connected to GitHub/GitLab yet, click **Create repo** in the agent UI first, then clone that remote. The Agent Store `files/` folder (plans, screenshots, delivery notes) is **not** the runnable app.
+
+## Run locally (web — recommended)
+
+```bash
+git clone <your-repo-url>
+cd <repo>
+npm install
+npm run web
+```
+
+Open **[http://127.0.0.1:43127](http://127.0.0.1:43127)** in your browser.
+
+Other scripts:
+
+```bash
+npm start          # Expo dev server (scan QR with Expo Go, or press `w` for web)
+npm test           # Unit / smoke tests
+npm run typecheck
+npm run web:clear  # Web with Metro cache cleared (use if UI looks stale)
+```
+
+Web uses `sessionStorage`-backed DB stubs (`db/*.web.ts`) so Sandbox seed survives navigation. Native iOS/Android use SQLite via `expo-sqlite`.
+
+## Manual test: MedicalEvents → SBAR
+
+1. Home → **QA Sandbox** (or open `/sandbox`).
+2. Tap **Seed local SQLite profiles** — confirm success mentions `me_seed_sha_lab_dad` and `me_seed_visit_debrief_dad`.
+3. Open **Robert / Dad** → **Export Visit SBAR** (or `/patient/pt-7801/sbarExport`).
+4. Visit reason e.g. `Nephrology follow-up — review kidney labs` → **Generate 1-page SBAR**.
+5. Expect **Vault sources included** with visit debrief + lab OCR (eGFR), Background/Assessment filled from those events, and the Educational Context Summarizer notice.
+
+## Modules (map)
 
 ### QA Local Testing Sandbox
 
@@ -72,18 +108,15 @@ Expo/React Native companion for Canadian FOI / Access to Information medical rec
 
 See `PRD.md` and `.cursorrules` for product rules.
 
-## Run
+## Troubleshooting
 
-```bash
-npm install
-npm start          # Expo dev server
-npm run web        # Web on port 43127
-npm test           # Unit / smoke tests
-npm run typecheck
-```
+| Symptom | Fix |
+| --- | --- |
+| Nothing to clone / empty machine | Click **Create repo** in the Cloud Agent UI, then clone that remote. |
+| Port in use | `npx expo start --web --port 43128` (or free 43127). |
+| Stale UI after pull | `npm run web:clear` |
+| SBAR says no MedicalEvents | Seed Sandbox first in the **same browser tab**; web store is per-tab `sessionStorage`. |
+| `expo-sqlite` / WASM errors on web | Ensure you are on current `main` (web stubs under `db/*.web.ts`). |
+| Only Agent Store docs visible | That sync is notes/media — clone the git repo for `app/`, `services/`, etc. |
 
-Open a demo patient from the home screen, then **Start FOI / Access Request**.
-
-## Note
-
-`PRD.md`, `.cursorrules`, and `types/foiPayload.ts` were seeded in this empty repo as the FOI source of truth because they were not present at scaffold time.
+Until a repo exists, you can still click **Try Live** on the agent run to exercise the cloud demo without cloning.

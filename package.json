@@ -43,8 +43,12 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web --port 43127",
+    "web:clear": "expo start --web --port 43127 --clear",
     "test": "jest",
     "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "private": true
 }
