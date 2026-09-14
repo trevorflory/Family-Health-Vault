@@ -16,7 +16,24 @@
 - `app/patient/[id]/foiWizard.tsx` — FOI wizard UI
 - `app/patient/[id]/call811Prep.tsx` — 811 caregiver script prep UI
 - `app/digest/daily.tsx` / `app/digest/weekly.tsx` — caregiver digest dashboards
+- `app/patient/[id]/uploadDoc.tsx` — OCR capture + verification UI
+- `app/patient/[id]/voiceDebrief.tsx` — post-visit voice debrief UI
+- `types/db.ts` — SQLite row/schema types (`MedicalEvents`)
 - `db/` — SQLite schema + repository helpers
+
+## Voice debrief rules
+
+1. Record with `expo-av`; prefer local Whisper mock (`127.0.0.1:8765`) over cloud STT.
+2. Extraction is a summarizer only — no diagnosis or prescribing.
+3. Persist as `MedicalEvents.kind = 'VISIT_DEBRIEF'` with `parsed.eventType = 'VISIT_DEBRIEF'`.
+4. Caregiver must review/edit action items before `CONFIRMED`.
+
+## OCR ingestion rules
+
+1. Prefer on-device OCR (`tesseract.js`); never send document images to a remote OCR API.
+2. Keep regex parsers (`parseLabResults`, `parsePrescription`) pure and unit-tested without Tesseract.
+3. Save both `rawText` and `parsedJson` into `MedicalEvents`; initial OCR save is `PENDING_REVIEW`, confirm flow sets `CONFIRMED`.
+4. Verification UI must let caregivers edit extracted fields before confirm.
 
 ## Digest / notification rules
 

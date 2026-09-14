@@ -18,6 +18,18 @@ export default function PatientScreen() {
         </Pressable>
       </Link>
 
+      <Link href={`/patient/${id}/uploadDoc`} asChild>
+        <Pressable style={styles.secondaryCta}>
+          <Text style={styles.secondaryCtaText}>Upload Lab / Rx Document</Text>
+        </Pressable>
+      </Link>
+
+      <Link href={`/patient/${id}/voiceDebrief`} asChild>
+        <Pressable style={styles.secondaryCta}>
+          <Text style={styles.secondaryCtaText}>Record Visit Debrief</Text>
+        </Pressable>
+      </Link>
+
       <Link href={`/patient/${id}/foiWizard`} asChild>
         <Pressable style={styles.secondaryCta}>
           <Text style={styles.secondaryCtaText}>Start FOI / Access Request</Text>

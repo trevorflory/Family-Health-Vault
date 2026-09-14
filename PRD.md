@@ -88,3 +88,32 @@ On generate → save/update as `DRAFT`. On dispatch → set `DISPATCHED`.
 - Remote EHR APIs
 - Multi-user cloud sync
 - Authentication / accounts
+
+## Module: Local OCR Document Ingestion
+
+### Goals
+
+- Capture prescription bottles, paper lab reports, and portal screenshots via `expo-image-picker` (library + camera).
+- Run **on-device** OCR with `tesseract.js` and parse structured fields (labs: name/value/units/reference range; prescriptions: medication/dosage/frequency/prescriber).
+- Persist `rawText` + parsed JSON into the local SQLite `MedicalEvents` table (`types/db.ts`).
+- Require caregiver verification before marking an event `CONFIRMED`.
+
+### Non-goals
+
+- Cloud OCR / PHI upload
+- Automated clinical interpretation of lab values
+
+## Module: Post-Visit Voice Debrief
+
+### Goals
+
+- Record caregiver post-visit audio in-app with `expo-av` (timer + waveform UI).
+- Transcribe via local Whisper endpoint (`EXPO_PUBLIC_WHISPER_URL`, default `http://127.0.0.1:8765/transcribe`) with simulator mock fallback.
+- Extract discussion summary, dosage changes / new prescriptions, and action items.
+- Persist transcript + extracted JSON into `MedicalEvents` with `kind` / `eventType` **`VISIT_DEBRIEF`**.
+
+### Non-goals
+
+- Cloud speech APIs as the primary path
+- Automated clinical advice from the debrief
+

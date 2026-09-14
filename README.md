@@ -4,6 +4,19 @@ Expo/React Native companion for Canadian FOI / Access to Information medical rec
 
 ## Modules
 
+### Local OCR Document Ingestion
+
+- `types/db.ts` — `MedicalEvents` schema / row types
+- `services/ocrParser.ts` — tesseract.js OCR + lab/Rx regex parsers + SQLite save
+- `db/medicalEvents.ts` / `db/client.ts` — local persistence
+- `app/patient/[id]/uploadDoc.tsx` — camera/library capture, OCR spinner, verification UI
+
+### Post-Visit Voice Debrief
+
+- `services/audioDebrief.ts` — `expo-av` recording + local Whisper/mock transcription + MedicalEvents save
+- `services/visitDebriefExtract.ts` — discussion / dosage / action-item extraction
+- `app/patient/[id]/voiceDebrief.tsx` — large record button, timer, waveform, editable review
+
 ### Caregiver Digests (Sandwich Generation)
 
 - `services/digestEngine.ts` — `compileDailyDigest()` / `compileWeeklyDigest()`
