@@ -15,6 +15,7 @@
 - `data/` — static templates (health authorities, legal copy, patient vault)
 - `app/patient/[id]/foiWizard.tsx` — FOI wizard UI
 - `app/patient/[id]/call811Prep.tsx` — 811 caregiver script prep UI
+- `app/patient/[id]/sbarExport.tsx` — 1-page SBAR export UI
 - `app/digest/daily.tsx` / `app/digest/weekly.tsx` — caregiver digest dashboards
 - `app/patient/[id]/uploadDoc.tsx` — OCR capture + verification UI
 - `app/patient/[id]/voiceDebrief.tsx` — post-visit voice debrief UI
@@ -24,6 +25,15 @@
 - `app/patient/[id]/emergencyPass.tsx` — emergency QR + wallet card
 - `types/db.ts` — SQLite row/schema types (`MedicalEvents`)
 - `db/` — SQLite schema + repository helpers
+
+## SBAR summarizer rules
+
+1. `compileSBAR` is an Educational Context Summarizer only — never diagnose or prescribe.
+2. Assessment = caregiver observations/concerns; Recommendation = questions + documents to bring.
+3. Reuse `formatActiveMedications` from the 811 engine; tolerate nullish dose/frequency.
+4. Resolve optional `appointmentId` via `getHousehold` / household schedules — do not invent a parallel appointment fixture.
+5. `generateSBARPDF` returns an `expo-print` URI (or base64 fallback); no SQLite persistence in this slice.
+6. Always attach `SBAR_REGULATORY_NOTICE` to engine output and UI.
 
 ## QA sandbox rules
 
@@ -91,5 +101,5 @@
 
 ## Commits
 
-- Feature work on `cursor/<name>-0174` branches.
-- Prefer small, descriptive commits focused on the FOI slice.
+- Feature work on `cursor/<name>-a310` branches.
+- Prefer small, descriptive commits focused on the active slice.

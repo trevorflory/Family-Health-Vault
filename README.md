@@ -44,6 +44,13 @@ Expo/React Native companion for Canadian FOI / Access to Information medical rec
 - `app/digest/daily.tsx` / `app/digest/weekly.tsx` — deep-link dashboards
 - `data/caregiverHousehold.ts` — demo household (Dad 78 Saskatoon, Leo 4 Regina, Self)
 
+### 1-Page SBAR Summarizer
+
+- `services/sbarEngine.ts` — `compileSBAR()` educational context summarizer (no diagnosis / no prescribing)
+- `services/sbarTemplate.ts` / `services/sbarGenerator.ts` — one-page HTML → PDF via `expo-print`
+- `app/patient/[id]/sbarExport.tsx` — visit reason, caregiver notes, preview, share PDF
+- Digest **Export Visit SBAR** deep-links here with `appointmentId`
+
 ### 811 Call Assistant
 
 - `services/triage811Engine.ts` — `generate811Script()` contextual summarizer (no diagnosis / no prescribing)

@@ -27,6 +27,10 @@ export default function RootLayout() {
           options={{ title: '811 Call Prep' }}
         />
         <Stack.Screen
+          name="patient/[id]/sbarExport"
+          options={{ title: 'Export Visit SBAR' }}
+        />
+        <Stack.Screen
           name="patient/[id]/uploadDoc"
           options={{ title: 'Upload Document' }}
         />
