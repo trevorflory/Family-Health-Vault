@@ -17,6 +17,16 @@ export default function HomeScreen() {
         call prep — summaries only, never diagnoses.
       </Text>
 
+      <Text style={styles.section}>Developer sandbox</Text>
+      <Link href="/sandbox/aiTest" asChild>
+        <Pressable style={styles.row}>
+          <Text style={styles.rowTitle}>Local LLM bridge test</Text>
+          <Text style={styles.rowMeta}>
+            Ollama · SaMD summarizer · mock Dad health records
+          </Text>
+        </Pressable>
+      </Link>
+
       <Text style={styles.section}>Caregiver digests</Text>
       <Link href="/digest/daily" asChild>
         <Pressable style={styles.row}>

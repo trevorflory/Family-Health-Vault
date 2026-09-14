@@ -4,6 +4,12 @@ Expo/React Native companion for Canadian FOI / Access to Information medical rec
 
 ## Modules
 
+### Local LLM Bridge (Simulator)
+
+- `services/localAIClient.ts` — Ollama client + SaMD system prompt + offline fallback
+- `data/mockHealthRecords.ts` — mock Dad health-record context for sandbox prompts
+- `app/sandbox/aiTest.tsx` — ask questions against local Ollama / fallback
+
 ### Local OCR Document Ingestion
 
 - `types/db.ts` — `MedicalEvents` schema / row types

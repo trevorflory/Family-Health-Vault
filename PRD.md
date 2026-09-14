@@ -117,3 +117,17 @@ On generate → save/update as `DRAFT`. On dispatch → set `DISPATCHED`.
 - Cloud speech APIs as the primary path
 - Automated clinical advice from the debrief
 
+## Module: Local LLM Bridge (Simulator)
+
+### Goals
+
+- Talk to a developer-host **Ollama** server at `http://localhost:11434` (or `http://10.0.2.2:11434` on Android emulator).
+- Expose `queryLocalLLM(prompt, context)` for models such as `llama3.2:3b` and `phi3:mini`.
+- Enforce a Canadian SaMD system prompt: educational context summarizer only — never prescribe or diagnose.
+- Provide `app/sandbox/aiTest.tsx` to ask questions against mock health records.
+
+### Non-goals
+
+- Production cloud LLM routing
+- Clinical decision support
+

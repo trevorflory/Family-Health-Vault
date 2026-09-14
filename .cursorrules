@@ -18,8 +18,16 @@
 - `app/digest/daily.tsx` / `app/digest/weekly.tsx` — caregiver digest dashboards
 - `app/patient/[id]/uploadDoc.tsx` — OCR capture + verification UI
 - `app/patient/[id]/voiceDebrief.tsx` — post-visit voice debrief UI
+- `app/sandbox/aiTest.tsx` — local Ollama / SaMD sandbox UI
 - `types/db.ts` — SQLite row/schema types (`MedicalEvents`)
 - `db/` — SQLite schema + repository helpers
+
+## Local LLM bridge rules
+
+1. Default Ollama endpoints: `http://localhost:11434` and Android `http://10.0.2.2:11434`.
+2. Always send `SAMD_SYSTEM_PROMPT` — educational summarizer only; never diagnose/prescribe.
+3. Support `llama3.2:3b` and `phi3:mini` (and other Ollama tags via config).
+4. Offline simulator fallback must remain SaMD-safe when Ollama is unreachable.
 
 ## Voice debrief rules
 
