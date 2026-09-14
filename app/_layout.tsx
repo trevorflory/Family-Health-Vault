@@ -22,6 +22,10 @@ export default function RootLayout() {
           name="patient/[id]/foiWizard"
           options={{ title: 'FOI Record Request' }}
         />
+        <Stack.Screen
+          name="patient/[id]/call811Prep"
+          options={{ title: '811 Call Prep' }}
+        />
       </Stack>
     </>
   );

@@ -2,7 +2,15 @@
 
 Expo/React Native companion for Canadian FOI / Access to Information medical record requests.
 
-## FOI module
+## Modules
+
+### 811 Call Assistant
+
+- `services/triage811Engine.ts` — `generate811Script()` contextual summarizer (no diagnosis / no prescribing)
+- `app/patient/[id]/call811Prep.tsx` — symptom checklist, teleprompter script, `tel:811` call button
+- `data/patientVault.ts` — multi-generational demo vault profiles
+
+### FOI / Access to Information
 
 - `services/foiGenerator.ts` — `generateFOIPDF()` via `expo-print` with provincial legal templates (ON PHIPA, SK HIPA, AB HIA, BC FIPPA/PIPA)
 - `app/patient/[id]/foiWizard.tsx` — 4-step wizard (jurisdiction/facility → scope → authority proof → preview/actions)

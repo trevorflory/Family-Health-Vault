@@ -12,9 +12,18 @@
 
 - `types/` — shared domain types (no React imports)
 - `services/` — side-effectful and pure domain services
-- `data/` — static templates (health authorities, legal copy)
+- `data/` — static templates (health authorities, legal copy, patient vault)
 - `app/patient/[id]/foiWizard.tsx` — FOI wizard UI
+- `app/patient/[id]/call811Prep.tsx` — 811 caregiver script prep UI
 - `db/` — SQLite schema + repository helpers
+
+## 811 Call Assistant rules
+
+1. `generate811Script` is a Contextual Summarizer / Caregiver Script Assistant only.
+2. Never emit diagnostic verdicts, acuity scores, or treatment/prescription instructions.
+3. Tolerate null/missing medication dose and frequency without crashing.
+4. Always return `spokenIntroScript`, `historicalRedFlags`, and exactly 3 `questionsToAskNurse`.
+5. Call action uses `expo-linking` with `tel:811` only after a script is generated.
 
 ## FOI module rules
 

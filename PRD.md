@@ -1,8 +1,28 @@
-# Healthcare App — Product Requirements (FOI Module)
+# Healthcare App — Product Requirements
 
 ## Overview
 
-This Expo/React Native healthcare companion helps patients and authorized proxies request complete medical records from Canadian health authorities via Freedom of Information (FOI) / Access to Information pathways under provincial health privacy statutes.
+This Expo/React Native healthcare companion helps patients and authorized caregivers manage Canadian health-record workflows: Freedom of Information (FOI) / Access to Information requests, and contextual prep for provincial nurse triage lines (Health811 ON, 811 SK, and peers).
+
+## Module: 811 Call Assistant (Contextual Summarizer)
+
+### Regulatory Guardrail (Health Canada SaMD Safeguard)
+
+- This service **MUST NOT** provide an automated diagnostic verdict or auto-prescribe treatments.
+- Sole purpose: **Contextual Summarizer** and **Caregiver Script Assistant** for flustered caregivers during a nurse triage call.
+- UI and engine output must include an explicit non-diagnostic notice.
+
+### Goals
+
+- Synthesize patient vault history (age, sex, chronic conditions, active medications, recent events) with caregiver-selected acute symptoms.
+- Produce a ~30-second verbatim spoken intro script, historical context markers, and exactly three questions for the 811 nurse.
+- Offer a high-stress teleprompter UI with one-touch `tel:811` calling via `expo-linking`.
+
+### Non-goals
+
+- Acuity scoring, differential diagnosis, medication dosing advice, or disposition decisions.
+
+## Module: Automated FOI / Access to Information Requests
 
 ## Module: Automated FOI / Access to Information Requests
 

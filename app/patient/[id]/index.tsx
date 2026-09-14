@@ -8,12 +8,19 @@ export default function PatientScreen() {
     <View style={styles.container}>
       <Text style={styles.title}>Patient {id}</Text>
       <Text style={styles.lede}>
-        Request a complete chart package from a provincial health authority.
+        Prepare an 811 triage call or request a complete chart package from a
+        provincial health authority.
       </Text>
 
-      <Link href={`/patient/${id}/foiWizard`} asChild>
+      <Link href={`/patient/${id}/call811Prep`} asChild>
         <Pressable style={styles.cta}>
-          <Text style={styles.ctaText}>Start FOI / Access Request</Text>
+          <Text style={styles.ctaText}>Prepare 811 Call</Text>
+        </Pressable>
+      </Link>
+
+      <Link href={`/patient/${id}/foiWizard`} asChild>
+        <Pressable style={styles.secondaryCta}>
+          <Text style={styles.secondaryCtaText}>Start FOI / Access Request</Text>
         </Pressable>
       </Link>
     </View>
@@ -32,4 +39,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   ctaText: { color: '#f4f7f5', fontWeight: '600', fontSize: 16 },
+  secondaryCta: {
+    backgroundColor: '#ffffff',
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#0f3d3e',
+  },
+  secondaryCtaText: { color: '#0f3d3e', fontWeight: '600', fontSize: 16 },
 });
