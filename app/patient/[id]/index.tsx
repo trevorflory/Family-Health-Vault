@@ -30,6 +30,12 @@ export default function PatientScreen() {
         </Pressable>
       </Link>
 
+      <Link href={`/patient/${id}/emergencyPass`} asChild>
+        <Pressable style={styles.emergencyCta}>
+          <Text style={styles.emergencyCtaText}>Emergency Pass / Wallet Card</Text>
+        </Pressable>
+      </Link>
+
       <Link href={`/patient/${id}/foiWizard`} asChild>
         <Pressable style={styles.secondaryCta}>
           <Text style={styles.secondaryCtaText}>Start FOI / Access Request</Text>
@@ -61,4 +67,12 @@ const styles = StyleSheet.create({
     borderColor: '#0f3d3e',
   },
   secondaryCtaText: { color: '#0f3d3e', fontWeight: '600', fontSize: 16 },
+  emergencyCta: {
+    backgroundColor: '#000000',
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  emergencyCtaText: { color: '#ffffff', fontWeight: '800', fontSize: 16 },
 });

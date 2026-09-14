@@ -19,8 +19,16 @@
 - `app/patient/[id]/uploadDoc.tsx` — OCR capture + verification UI
 - `app/patient/[id]/voiceDebrief.tsx` — post-visit voice debrief UI
 - `app/sandbox/aiTest.tsx` — local Ollama / SaMD sandbox UI
+- `app/patient/[id]/emergencyPass.tsx` — emergency QR + wallet card
 - `types/db.ts` — SQLite row/schema types (`MedicalEvents`)
 - `db/` — SQLite schema + repository helpers
+
+## Emergency pass rules
+
+1. Encrypt critical emergency context with AES-256-GCM; tokens are short-lived (default 4h).
+2. QR encodes ciphertext only; wallet card PDF also prints human-readable alerts for offline ER use.
+3. Override demo key via `EXPO_PUBLIC_EMERGENCY_PASS_KEY` in real deployments.
+4. Never log decrypted emergency payloads.
 
 ## Local LLM bridge rules
 

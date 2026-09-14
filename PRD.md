@@ -131,3 +131,16 @@ On generate → save/update as `DRAFT`. On dispatch → set `DISPATCHED`.
 - Production cloud LLM routing
 - Clinical decision support
 
+## Module: Emergency Offline Pass
+
+### Goals
+
+- Generate a **short-lived AES-256-GCM** encrypted emergency payload (allergies, active medications, emergency contacts, primary caregiver phone) via `generateEmergencyQR(patientId)`.
+- Show a high-contrast, large QR code for ER staff scanning (`app/patient/[id]/emergencyPass.tsx`).
+- Print a 1-page **Emergency Wallet Card** PDF with the same critical health alerts using `expo-print`.
+
+### Non-goals
+
+- Cloud key escrow
+- Replacing official medical ID / MedicAlert programs
+

@@ -35,6 +35,14 @@ export default function RootLayout() {
           options={{ title: 'Visit Debrief' }}
         />
         <Stack.Screen
+          name="patient/[id]/emergencyPass"
+          options={{
+            title: 'Emergency Pass',
+            headerStyle: { backgroundColor: '#000000' },
+            headerTintColor: '#ffffff',
+          }}
+        />
+        <Stack.Screen
           name="digest/daily"
           options={{ title: 'Daily Morning Digest' }}
         />

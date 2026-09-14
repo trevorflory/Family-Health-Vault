@@ -4,6 +4,13 @@ Expo/React Native companion for Canadian FOI / Access to Information medical rec
 
 ## Modules
 
+### Emergency Offline Pass
+
+- `services/emergencyPass.ts` — `generateEmergencyQR()` + wallet-card PDF HTML/`expo-print`
+- `services/emergencyCrypto.ts` — AES-256-GCM encrypt/decrypt
+- `data/emergencyProfiles.ts` — allergies / meds / contacts for offline export
+- `app/patient/[id]/emergencyPass.tsx` — high-contrast QR + printable wallet card
+
 ### Local LLM Bridge (Simulator)
 
 - `services/localAIClient.ts` — Ollama client + SaMD system prompt + offline fallback
