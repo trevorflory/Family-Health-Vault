@@ -15,8 +15,18 @@
 - `data/` — static templates (health authorities, legal copy, patient vault)
 - `app/patient/[id]/foiWizard.tsx` — FOI wizard UI
 - `app/patient/[id]/call811Prep.tsx` — 811 caregiver script prep UI
+- `app/patient/[id]/sbarExport.tsx` — 1-page SBAR export UI
 - `app/digest/daily.tsx` / `app/digest/weekly.tsx` — caregiver digest dashboards
 - `db/` — SQLite schema + repository helpers
+
+## SBAR summarizer rules
+
+1. `compileSBAR` is an Educational Context Summarizer only — never diagnose or prescribe.
+2. Assessment = caregiver observations/concerns; Recommendation = questions + documents to bring.
+3. Reuse `formatActiveMedications` from the 811 engine; tolerate nullish dose/frequency.
+4. Resolve optional `appointmentId` via `getHousehold` / household schedules — do not invent a parallel appointment fixture.
+5. `generateSBARPDF` returns an `expo-print` URI (or base64 fallback); no SQLite persistence in this slice.
+6. Always attach `SBAR_REGULATORY_NOTICE` to engine output and UI.
 
 ## Digest / notification rules
 

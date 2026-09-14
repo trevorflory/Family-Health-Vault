@@ -66,6 +66,38 @@ export const PATIENT_VAULT: Record<string, PatientVaultProfile> = {
     recentEvents: ['Completed childhood vaccinations on schedule'],
     historicalMarkers: ['No known drug allergies on file'],
   },
+  'pt-leo-04': {
+    patientId: 'pt-leo-04',
+    fullName: 'Leo Ellis',
+    preferredName: 'Leo',
+    ageYears: 4,
+    sex: 'male',
+    relationshipLabel: 'son',
+    chronicConditions: [],
+    activeMedications: [
+      { name: "Children's multivitamin", dose: '1 chewable', frequency: 'daily' },
+    ],
+    recentEvents: ['Well-child visit prep — immunization booklet needed'],
+    historicalMarkers: [
+      'No known drug allergies on file',
+      'Up to date on scheduled childhood vaccines through age 3',
+    ],
+  },
+  'pt-self-01': {
+    patientId: 'pt-self-01',
+    fullName: 'Alex Ellis',
+    ageYears: 42,
+    sex: 'unspecified',
+    relationshipLabel: 'self',
+    chronicConditions: ['Caregiver back strain'],
+    activeMedications: [
+      { name: 'Vitamin D', dose: '1000 IU', frequency: 'daily' },
+    ],
+    recentEvents: ['Missing fasting lipid panel upload (self-care backlog)'],
+    historicalMarkers: [
+      'Sandwich caregiver — managing aging parent and young child concurrently',
+    ],
+  },
 };
 
 export function getPatientVaultProfile(

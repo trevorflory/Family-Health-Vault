@@ -2,7 +2,27 @@
 
 ## Overview
 
-This Expo/React Native healthcare companion helps adult sandwich-generation caregivers manage Canadian health-record workflows: morning/weekly digests across dependants, Freedom of Information (FOI) / Access to Information requests, and contextual prep for provincial nurse triage lines (Health811 ON, 811 SK, and peers).
+This Expo/React Native healthcare companion helps adult sandwich-generation caregivers manage Canadian health-record workflows: morning/weekly digests across dependants, one-page physician-ready SBAR visit summaries, Freedom of Information (FOI) / Access to Information requests, and contextual prep for provincial nurse triage lines (Health811 ON, 811 SK, and peers).
+
+## Module: 1-Page Physician-Ready SBAR Summarizer
+
+### Regulatory Guardrail (Health Canada SaMD Safeguard)
+
+- This service **MUST NOT** provide an automated diagnostic verdict or auto-prescribe treatments.
+- Sole purpose: **Educational Context Summarizer** that turns vault history + caregiver notes into a strict one-page SBAR for a 10-minute physician visit.
+- **Assessment** is caregiver observations / concerns only — never a clinical verdict or differential.
+- **Recommendation** is talking points and documents to bring — never a treatment plan.
+- UI and engine output must include an explicit non-diagnostic notice.
+
+### Goals
+
+- Compile Situation / Background / Assessment / Recommendation from patient vault + optional appointment + caregiver debrief text (Whisper stand-in).
+- Export a printable one-page PDF via `expo-print` and share via `expo-sharing`.
+- Wire digest **Export Visit SBAR** and patient-home CTAs to `app/patient/[id]/sbarExport.tsx`.
+
+### Non-goals (this slice)
+
+- On-device Whisper / OCR ingestion, SBAR SQLite history, proxy sharing, or cloud backup.
 
 ## Module: 811 Call Assistant (Contextual Summarizer)
 

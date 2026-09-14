@@ -36,18 +36,19 @@ function QuickActions({
         </Pressable>
       ) : null}
       {hasAppt ? (
-        <Pressable
-          style={styles.actionBtn}
-          onPress={() =>
-            Alert.alert(
-              'Export Visit SBAR',
-              section.appointmentsWithin72h[0]?.preparationAlert ??
-                'SBAR prep note ready for export.',
-            )
-          }
+        <Link
+          href={{
+            pathname: `/patient/${section.dependant.patientId}/sbarExport`,
+            params: {
+              appointmentId: section.appointmentsWithin72h[0]?.appointmentId,
+            },
+          }}
+          asChild
         >
-          <Text style={styles.actionText}>Export Visit SBAR</Text>
-        </Pressable>
+          <Pressable style={styles.actionBtn}>
+            <Text style={styles.actionText}>Export Visit SBAR</Text>
+          </Pressable>
+        </Link>
       ) : null}
       {hasFoi ? (
         <Link href={`/patient/${section.dependant.patientId}/foiWizard`} asChild>

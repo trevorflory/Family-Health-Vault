@@ -8,13 +8,19 @@ export default function PatientScreen() {
     <View style={styles.container}>
       <Text style={styles.title}>Patient {id}</Text>
       <Text style={styles.lede}>
-        Prepare an 811 triage call or request a complete chart package from a
-        provincial health authority.
+        Prepare an 811 triage call, export a 1-page visit SBAR, or request a
+        complete chart package from a provincial health authority.
       </Text>
 
       <Link href={`/patient/${id}/call811Prep`} asChild>
         <Pressable style={styles.cta}>
           <Text style={styles.ctaText}>Prepare 811 Call</Text>
+        </Pressable>
+      </Link>
+
+      <Link href={`/patient/${id}/sbarExport`} asChild>
+        <Pressable style={styles.secondaryCta}>
+          <Text style={styles.secondaryCtaText}>Export Visit SBAR</Text>
         </Pressable>
       </Link>
 

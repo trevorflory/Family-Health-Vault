@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 const DEMO_PATIENTS = [
   { id: 'pt-7801', name: 'Robert Ellis', dob: '1948-02-19' },
+  { id: 'pt-leo-04', name: 'Leo Ellis', dob: '2022-03-08' },
+  { id: 'pt-self-01', name: 'Alex Ellis', dob: '1984-09-14' },
   { id: 'pt-1001', name: 'Avery Chen', dob: '1968-04-12' },
   { id: 'pt-2044', name: 'Jordan Okonkwo', dob: '1975-11-03' },
   { id: 'pt-child-09', name: 'Mia Ellis', dob: '2017-06-01' },
@@ -13,8 +15,8 @@ export default function HomeScreen() {
     <View style={styles.container}>
       <Text style={styles.brand}>Healthcare App</Text>
       <Text style={styles.lede}>
-        Sandwich-generation digests, Canadian FOI requests, and caregiver 811
-        call prep — summaries only, never diagnoses.
+        Sandwich-generation digests, 1-page visit SBAR exports, Canadian FOI
+        requests, and caregiver 811 call prep — summaries only, never diagnoses.
       </Text>
 
       <Text style={styles.section}>Caregiver digests</Text>
