@@ -1,23 +1,23 @@
+/**
+ * Web MedicalEvents store — localStorage + vault host push for multi-device dogfood.
+ */
+
 import type {
   MedicalEventRecord,
   SaveMedicalEventInput,
 } from '../types/db';
 import {
-  clearSessionMap,
-  loadSessionMap,
-  persistSessionMap,
-} from './webSessionMap';
+  clearWebLocalMap,
+  loadWebLocalMap,
+  persistWebLocalMap,
+  scheduleVaultHostPushFromStore,
+} from './webLocalMap';
 
-/**
- * Web MedicalEvents store (sessionStorage-backed).
- * Avoids expo-sqlite / wa-sqlite.wasm under Metro web and survives
- * full-document navigations between Sandbox seed and SBAR export.
- */
 const STORAGE_KEY = 'healthcare.web.medicalEvents.v2';
-const memoryStore = loadSessionMap<MedicalEventRecord>(STORAGE_KEY);
+const memoryStore = loadWebLocalMap<MedicalEventRecord>(STORAGE_KEY);
 
 function persist(): void {
-  persistSessionMap(STORAGE_KEY, memoryStore);
+  persistWebLocalMap(STORAGE_KEY, memoryStore);
 }
 
 function newId(): string {
@@ -59,6 +59,23 @@ export async function saveMedicalEvent(
 
   memoryStore.set(id, record);
   persist();
+  scheduleVaultHostPushFromStore();
+  return record;
+}
+
+/** Upsert a full row (vault pack import — preserves parsedJson). */
+export async function upsertMedicalEventRecord(
+  row: MedicalEventRecord,
+): Promise<MedicalEventRecord> {
+  const existing = memoryStore.get(row.id);
+  const record = normalizeRecord({
+    ...row,
+    createdAt: existing?.createdAt ?? row.createdAt,
+    updatedAt: row.updatedAt || new Date().toISOString(),
+  });
+  memoryStore.set(record.id, record);
+  persist();
+  scheduleVaultHostPushFromStore();
   return record;
 }
 
@@ -67,6 +84,12 @@ export async function listMedicalEventsForPatient(
 ): Promise<MedicalEventRecord[]> {
   return [...memoryStore.values()]
     .filter((r) => r.patientId === patientId)
+    .map(normalizeRecord)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function listAllMedicalEvents(): Promise<MedicalEventRecord[]> {
+  return [...memoryStore.values()]
     .map(normalizeRecord)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -92,5 +115,5 @@ export async function findMedicalEventByExternalId(
 
 export function __resetMedicalEventsForTests(): void {
   memoryStore.clear();
-  clearSessionMap(STORAGE_KEY);
+  clearWebLocalMap(STORAGE_KEY);
 }

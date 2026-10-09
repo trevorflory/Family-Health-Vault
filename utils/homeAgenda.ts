@@ -91,12 +91,14 @@ export function buildHomeAgenda(
     const nick = section.dependant.nickname;
     for (const p of section.prompts) {
       const id = `prompt-${p.promptId}`;
+      // Prep / check-ins = must-do today (after morning meds).
+      const prepBoost = p.kind === 'PREP_VISIT' ? 2 : 3;
       today.push({
         id,
         kind: 'prompt',
         label: p.label,
         done: agendaDone.has(id),
-        priority: p.priority ?? 2,
+        priority: p.priority ?? prepBoost,
         patientId: p.patientId,
         nickname: p.nickname,
         href: p.href,
@@ -110,8 +112,9 @@ export function buildHomeAgenda(
           : m.scheduledTime >= '17:00'
             ? 'this evening'
             : `at ${m.scheduledTime}`;
+      // Morning first → daytime → evening later.
       const timePri =
-        m.scheduledTime <= '10:00' ? 3 : m.scheduledTime >= '17:00' ? 5 : 4;
+        m.scheduledTime <= '10:00' ? 1 : m.scheduledTime >= '17:00' ? 5 : 3;
       today.push({
         id,
         kind: 'med',
@@ -130,7 +133,8 @@ export function buildHomeAgenda(
         kind: 'task',
         label: `${nick}: ${t.label}`,
         done: agendaDone.has(id),
-        priority: t.kind === 'FOI_PENDING' ? 0 : 1,
+        // Must-do today (after morning meds); FOI slightly ahead of other tasks.
+        priority: t.kind === 'FOI_PENDING' ? 2 : 4,
         patientId: section.dependant.patientId,
         nickname: nick,
       });
@@ -232,7 +236,10 @@ export type WeekViewSort = 'priority' | 'day' | 'person';
 
 export interface WeekViewRow {
   id: string;
+  /** Full default label (priority view). */
   label: string;
+  /** Task / visit title without person or calendar date prefix. */
+  coreLabel: string;
   patientId?: string;
   nickname?: string;
   startsAt?: string;
@@ -240,6 +247,48 @@ export interface WeekViewRow {
   href?: string;
   /** Lower = higher priority for system sort. */
   priority: number;
+  /** Optional checklist state (weekly overview). */
+  done?: boolean;
+}
+
+/**
+ * Label for a week row depending on sort context (avoid repeating section headers).
+ * - person: omit nickname (section title)
+ * - day: omit calendar date (section title); include person + clock time
+ * - priority: person + concise when + core (consistent across bands)
+ */
+export function formatWeekRowLabel(
+  row: WeekViewRow,
+  sort: WeekViewSort,
+  now: Date = new Date(),
+): string {
+  const who = row.nickname?.trim();
+  const core = row.coreLabel.trim() || row.label.trim();
+  const clock = row.startsAt ? formatClock(row.startsAt) : null;
+
+  if (sort === 'person') {
+    if (clock) return `${clock} · ${core}`;
+    return core;
+  }
+  if (sort === 'day') {
+    const prefix = who ? `${who} · ` : '';
+    if (clock) return `${prefix}${clock} · ${core}`;
+    return `${prefix}${core}`;
+  }
+  // priority — concise + consistent
+  const when = row.startsAt
+    ? formatWeekWhen(row.startsAt, now)
+    : row.dueDateKey
+      ? row.dueDateKey === localDateKey(now)
+        ? 'Today'
+        : new Date(`${row.dueDateKey}T12:00:00`).toLocaleDateString('en-CA', {
+            weekday: 'short',
+            month: 'short',
+            day: 'numeric',
+          })
+      : null;
+  const bits = [who, when, core].filter(Boolean);
+  return bits.join(' · ');
 }
 
 /** Flatten weekly digest into filterable rows for Weekly Overview controls. */
@@ -248,6 +297,13 @@ export function buildWeekViewRows(
   now: Date = new Date(),
 ): WeekViewRow[] {
   const todayKey = localDateKey(now);
+  const household = getHousehold(weekly.caregiverId, now);
+  const nickFor = (patientId?: string): string | undefined => {
+    if (!patientId) return undefined;
+    if (patientId === 'pt-self-01') return 'Myself';
+    return household?.dependants.find((d) => d.dependant.patientId === patientId)
+      ?.dependant.nickname;
+  };
   const rows: WeekViewRow[] = [];
 
   for (const t of weekly.caregiverTodos) {
@@ -257,10 +313,26 @@ export function buildWeekViewRows(
         : t.dueDateKey === todayKey
           ? 1
           : 2;
+    const nick = nickFor(t.patientId);
+    const core = coreWithoutPerson(t.label, nick);
     rows.push({
       id: `todo-${t.todoId}`,
-      label: t.label,
+      coreLabel: core,
+      label: formatWeekRowLabel(
+        {
+          id: `todo-${t.todoId}`,
+          coreLabel: core,
+          label: core,
+          patientId: t.patientId,
+          nickname: nick,
+          dueDateKey: t.dueDateKey,
+          priority: overdue,
+        },
+        'priority',
+        now,
+      ),
       patientId: t.patientId,
+      nickname: nick,
       dueDateKey: t.dueDateKey,
       href: t.href,
       priority: overdue,
@@ -270,13 +342,20 @@ export function buildWeekViewRows(
   for (const item of weekly.upcomingWeek) {
     const ms = new Date(item.startsAt).getTime() - now.getTime();
     const soonBoost = ms >= 0 && ms < 48 * 3600 * 1000 ? 1 : 3;
-    rows.push({
+    const who = shortName(item);
+    const core = coreWithoutPerson(item.title.trim(), who);
+    const draft: WeekViewRow = {
       id: `wk-${item.patientId}-${item.startsAt}-${item.title}`,
-      label: `${formatWeekWhen(item.startsAt, now)} · ${shortName(item)} — ${item.title}`,
+      coreLabel: core,
+      label: core,
       patientId: item.patientId,
-      nickname: shortName(item),
+      nickname: who,
       startsAt: item.startsAt,
       priority: soonBoost,
+    };
+    rows.push({
+      ...draft,
+      label: formatWeekRowLabel(draft, 'priority', now),
     });
   }
 
@@ -326,3 +405,141 @@ export function filterWeekViewRows(
   }
   return filtered;
 }
+
+export interface WeekViewSection {
+  key: string;
+  title: string;
+  rows: WeekViewRow[];
+}
+
+/** Group filtered week rows into sub-sections for People / Day / Priority views. */
+export function groupWeekViewRows(
+  rows: WeekViewRow[],
+  sort: WeekViewSort,
+): WeekViewSection[] {
+  const map = new Map<string, WeekViewSection>();
+  const ensure = (key: string, title: string) => {
+    let s = map.get(key);
+    if (!s) {
+      s = { key, title, rows: [] };
+      map.set(key, s);
+    }
+    return s;
+  };
+
+  for (const row of rows) {
+    if (sort === 'person') {
+      const title = row.nickname ?? row.patientId ?? 'Household';
+      ensure(title, title).rows.push(row);
+    } else if (sort === 'day') {
+      const key =
+        row.dueDateKey ??
+        (row.startsAt ? localDateKey(new Date(row.startsAt)) : 'unscheduled');
+      const title =
+        key === 'unscheduled'
+          ? 'No date'
+          : new Date(`${key}T12:00:00`).toLocaleDateString('en-CA', {
+              weekday: 'long',
+              month: 'short',
+              day: 'numeric',
+            });
+      ensure(key, title).rows.push(row);
+    } else {
+      const band =
+        row.priority <= 0
+          ? 'Overdue'
+          : row.priority === 1
+            ? 'Today / soon'
+            : 'Later this week';
+      ensure(band, band).rows.push(row);
+    }
+  }
+
+  return [...map.values()];
+}
+
+/** Split today agenda into My Health (self) vs household Today. */
+export function splitTodayBySelf(
+  items: HomeAgendaItem[],
+  selfPatientId: string,
+): { self: HomeAgendaItem[]; household: HomeAgendaItem[] } {
+  const self: HomeAgendaItem[] = [];
+  const household: HomeAgendaItem[] = [];
+  for (const item of items) {
+    if (item.patientId === selfPatientId) self.push(item);
+    else household.push(item);
+  }
+  return { self, household };
+}
+
+/** Filter home/week agenda items for one person (care hub continuity). */
+export function filterAgendaForPatient(
+  agenda: HomeAgenda,
+  patientId: string,
+): { today: HomeAgendaItem[]; week: HomeAgendaItem[] } {
+  return {
+    today: agenda.today.filter((i) => i.patientId === patientId),
+    week: agenda.week.filter((i) => i.patientId === patientId),
+  };
+}
+
+/** Escape a nickname for use in RegExp. */
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Strip leading "Nickname: " for display under a person-scoped section. */
+export function stripPersonPrefix(
+  label: string,
+  nickname?: string,
+): string {
+  if (!nickname) return label;
+  const re = new RegExp(`^${escapeRegExp(nickname)}\\s*[:—-]\\s*`, 'i');
+  return label.replace(re, '');
+}
+
+/**
+ * Concise task/visit title without repeating the person (for People view /
+ * person-scoped hubs). Strips "Nickname: …" and trailing "for Nickname".
+ */
+export function coreWithoutPerson(
+  label: string,
+  nickname?: string,
+): string {
+  let out = stripPersonPrefix(label, nickname).trim();
+  if (nickname) {
+    out = out
+      .replace(new RegExp(`\\s+for\\s+${escapeRegExp(nickname)}\\b`, 'i'), '')
+      .replace(
+        new RegExp(`\\s+[—-]\\s*${escapeRegExp(nickname)}\\b`, 'i'),
+        '',
+      )
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+  return out;
+}
+
+/**
+ * Label for a person-scoped Day/Week card (omit date + nickname prefixes).
+ */
+export function personScopedAgendaLabel(
+  label: string,
+  nickname?: string,
+): string {
+  let s = label
+    .replace(/^\d{4}-\d{2}-\d{2}\s·\s/, '')
+    .replace(/^Today\s·\s[^·]+·\s*/i, '')
+    .replace(
+      /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+\d+\s+\w+\s·\s[^·]+·\s*/i,
+      '',
+    );
+  if (nickname) {
+    s = s.replace(
+      new RegExp(`^${escapeRegExp(nickname)}\\s*[—:\\-]\\s*`, 'i'),
+      '',
+    );
+  }
+  return coreWithoutPerson(s, nickname);
+}
+

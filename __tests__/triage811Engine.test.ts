@@ -1,3 +1,7 @@
+jest.mock('../db/visitIdentity', () => ({
+  getVisitIdentity: jest.fn(async () => null),
+}));
+
 import {
   buildDispatcherCueSheet,
   composeGuidedSymptoms,

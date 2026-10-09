@@ -55,16 +55,18 @@ export default function QaLinksScreen() {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Targets</Text>
         <Text style={styles.meta}>
-          Desktop web (390×844 frame): npm run web → {webBase}
+          This PC: http://127.0.0.1:43127 · frame 390×844
         </Text>
         <Text style={styles.meta}>
-          Clear cache: npm run web:clear
+          Laptop / phone browser (same Wi‑Fi): use this machine’s LAN IP on
+          port 43127 — open /qa-links there
         </Text>
         <Text style={styles.meta}>
-          Native phone: npm start → Expo Go QR · or npm run android / ios
+          Native Expo Go: same Wi‑Fi · scan QR from the Metro terminal (`npm
+          run start:lan`) · sign in to the same Expo account
         </Text>
         <Text style={styles.meta}>
-          Plus size check: DevTools device mode 430×932 on the same origin
+          Current origin: {webBase}
         </Text>
       </View>
 

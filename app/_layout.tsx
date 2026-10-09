@@ -1,8 +1,15 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useDigestNotificationRouting } from '../hooks/useDigestNotificationRouting';
+import {
+  getVaultSyncDebugSummary,
+  isVaultDebugEnabled,
+  type VaultSyncDebugSummary,
+} from '../services/vaultPackDebug';
+import { pullVaultPackFromHost } from '../services/vaultPack';
 
 /** iPhone 14 / 15 logical size — used for desktop web critique. */
 const PHONE_WIDTH = 390;
@@ -24,11 +31,44 @@ function WebPhoneFrame({ children }: { children: ReactNode }) {
   );
 }
 
+function VaultDebugHint() {
+  const [summary, setSummary] = useState<VaultSyncDebugSummary | null>(null);
+  const enabled = Platform.OS === 'web' && isVaultDebugEnabled();
+
+  useEffect(() => {
+    if (!enabled) return;
+    const tick = () => setSummary(getVaultSyncDebugSummary());
+    tick();
+    const id = setInterval(tick, 2000);
+    return () => clearInterval(id);
+  }, [enabled]);
+
+  if (!enabled) return null;
+  const line = summary
+    ? `vaultDebug · host ${summary.host ?? 'none'} · pull ${summary.lastPullOk ? 'ok' : '—'} · applied ${summary.lastAppliedCount}`
+    : 'vaultDebug · waiting for first pull';
+  return (
+    <Text style={styles.vaultDebug} accessibilityLabel="Vault sync debug">
+      {line}
+    </Text>
+  );
+}
+
 export default function RootLayout() {
   useDigestNotificationRouting();
 
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    void pullVaultPackFromHost();
+    const id = setInterval(() => {
+      void pullVaultPackFromHost();
+    }, 15000);
+    return () => clearInterval(id);
+  }, []);
+
   return (
     <WebPhoneFrame>
+      <VaultDebugHint />
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
@@ -66,7 +106,11 @@ export default function RootLayout() {
         />
         <Stack.Screen
           name="patient/[id]/profile"
-          options={{ title: 'Profile (local)' }}
+          options={{ title: 'Profile & visit identity' }}
+        />
+        <Stack.Screen
+          name="patient/[id]/myStory"
+          options={{ title: 'My Story' }}
         />
         <Stack.Screen
           name="patient/[id]/foiWizard"
@@ -117,12 +161,20 @@ export default function RootLayout() {
           options={{ title: 'Proxy Access' }}
         />
         <Stack.Screen
+          name="patient/[id]/shareStory"
+          options={{ title: 'Share the story' }}
+        />
+        <Stack.Screen
           name="digest/daily"
-          options={{ title: 'Daily Morning Status' }}
+          options={{ title: 'Today' }}
         />
         <Stack.Screen
           name="digest/weekly"
-          options={{ title: 'Weekly Overview' }}
+          options={{ title: 'My Week' }}
+        />
+        <Stack.Screen
+          name="symptom-checker"
+          options={{ title: 'Symptom Checker' }}
         />
         <Stack.Screen
           name="delegate/[token]"
@@ -182,6 +234,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 10,
     letterSpacing: 0.4,
+  },
+  vaultDebug: {
+    color: '#7a9a9b',
+    fontSize: 10,
+    fontWeight: '500',
+    marginBottom: 6,
+    letterSpacing: 0.2,
   },
   phoneChrome: {
     width: PHONE_WIDTH,

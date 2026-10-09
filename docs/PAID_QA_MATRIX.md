@@ -4,17 +4,26 @@ Exercise **all** family-side paths on-device before GCP / Stripe / live EHR mark
 
 ## Start the app first
 
-URLs only resolve while Metro web is running:
+URLs only resolve while Metro web is running on **this** machine:
 
 ```bash
 npm run web
 ```
 
-Base: **http://localhost:43127**
+| Surface | URL |
+| --- | --- |
+| This PC | [http://127.0.0.1:43127/qa-links](http://127.0.0.1:43127/qa-links) |
+| Laptop / phone browser (same Wi‑Fi) | `http://<this-pc-wifi-ip>:43127/qa-links` |
+| Expo Go (native) | `npm run start:lan` → scan QR (same Expo account) |
 
-In-app board (tap Links — preferred): [http://localhost:43127/qa-links](http://localhost:43127/qa-links)
+One-time Windows firewall (Admin): `scripts/open-lan-firewall.ps1`
 
+In-app board (tap Links — preferred): `/qa-links`  
 Also: Home → Developer → **QA links**, or Sandbox → **QA links board**.
+
+## Personal MySaskHealthRecord dogfood (private)
+
+See [DOGFOOD_MYSASK.md](./DOGFOOD_MYSASK.md). Import **your own** MySaskHealthRecord export via Portal Sync FILE_IMPORT into Myself (or a personal patient id). Put exports in `dogfood/` (gitignored) — never commit PHI.
 
 ## Targets
 

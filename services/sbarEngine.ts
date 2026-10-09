@@ -2,13 +2,18 @@ import {
   DEMO_CAREGIVER_ID,
   getHousehold,
 } from '../data/caregiverHousehold';
+import { documentsForSpecialty } from '../data/clinicIntakeCatalog';
 import { listMedicalEventsForPatient } from '../db/medicalEvents';
+import { getPatientStory } from '../db/patientStory';
 import { getVisitGoals } from '../db/visitGoals';
+import { getVisitIdentity } from '../db/visitIdentity';
 import type {
   MedicalEventRecord,
   OcrParsedPayload,
   VisitDebriefParsed,
 } from '../types/db';
+import type { VisitIdentity } from '../types/clinicIntake';
+import { maskHealthCard } from '../types/clinicIntake';
 import type {
   SBARAppointmentContext,
   SBARDocument,
@@ -19,8 +24,10 @@ import type { PatientVaultProfile } from '../types/triage811';
 import { getEffectiveVaultProfile } from './effectiveVault';
 import { formatActiveMedications } from './triage811Engine';
 
-export const SBAR_REGULATORY_NOTICE =
-  'This one-page SBAR is an Educational Context Summarizer for visit prep only. Assessment reflects caregiver observations and concerns — not a clinical diagnosis, acuity score, or treatment plan. Share with the clinician and follow their judgment.';
+import { VISIT_PREP_REGULATORY_NOTICE } from './samdNotices';
+
+/** @deprecated Prefer VISIT_PREP_REGULATORY_NOTICE from samdNotices — kept for existing imports. */
+export const SBAR_REGULATORY_NOTICE = VISIT_PREP_REGULATORY_NOTICE;
 
 const MAX_SECTION_CHARS = 420;
 const MAX_NOTES_CHARS = 280;
@@ -70,8 +77,16 @@ function resolveAppointment(
   return null;
 }
 
-function documentsToBring(patientId: string, now: Date): string[] {
-  const docs: string[] = ['This 1-page SBAR summary'];
+function documentsToBring(
+  patientId: string,
+  now: Date,
+  specialtyPackId?: string,
+): string[] {
+  const specialtyDocs = documentsForSpecialty(specialtyPackId);
+  const docs: string[] = [
+    'This 1-page SBAR summary',
+    ...specialtyDocs,
+  ];
   const household = getHousehold(DEMO_CAREGIVER_ID, now);
   const schedule = household?.dependants.find(
     (d) => d.dependant.patientId === patientId,
@@ -85,7 +100,7 @@ function documentsToBring(patientId: string, now: Date): string[] {
     }
   }
   docs.push('Current medication list / blister pack if available');
-  return docs.slice(0, 5);
+  return [...new Set(docs)].slice(0, 8);
 }
 
 function parseEventPayload(event: MedicalEventRecord): unknown {
@@ -241,13 +256,33 @@ function buildSituation(
   relationshipLabel: string,
   visitReason: string,
   appointment: SBARAppointmentContext | null,
+  identity: VisitIdentity | null,
 ): string {
   const reason = visitReason.trim() || 'Routine follow-up / caregiver prep';
   const when = appointment
     ? ` Upcoming: ${appointment.title} at ${appointment.location} (${new Date(appointment.startsAt).toLocaleString('en-CA')}).`
     : '';
+  const dob = identity?.dateOfBirth ? ` DOB ${identity.dateOfBirth}.` : '';
+  const card = identity?.healthCardNumber
+    ? ` Health card ${maskHealthCard(identity.healthCardNumber)}${
+        identity.healthCardProvince ? ` (${identity.healthCardProvince})` : ''
+      }.`
+    : '';
+  const proxy = identity?.emergencyContactName
+    ? ` Emergency contact: ${identity.emergencyContactName}${
+        identity.emergencyContactRelation
+          ? ` (${identity.emergencyContactRelation})`
+          : ''
+      }.`
+    : '';
+  const lang =
+    identity?.needsInterpreter || identity?.preferredLanguage
+      ? ` Language: ${identity.preferredLanguage ?? 'as preferred'}${
+          identity.needsInterpreter ? ' · interpreter requested' : ''
+        }.`
+      : '';
   return clip(
-    `Caregiver accompanying ${displayName} (${ageYears}y, ${relationshipLabel}). Visit focus: ${reason}.${when}`,
+    `Caregiver accompanying ${displayName} (${ageYears}y, ${relationshipLabel}).${dob}${card}${proxy}${lang} Visit focus: ${reason}.${when}`,
     MAX_SECTION_CHARS,
   );
 }
@@ -255,6 +290,8 @@ function buildSituation(
 function buildBackground(
   profile: PatientVaultProfile,
   extras: string[],
+  identity: VisitIdentity | null,
+  storyBlurb?: string | null,
 ): string {
   const conditions = formatConditions(profile.chronicConditions);
   const meds = formatActiveMedications(profile.activeMedications);
@@ -271,7 +308,31 @@ function buildBackground(
     `Chronic conditions on file: ${conditions}.`,
     `Active medications: ${meds}.`,
   ];
-  // Prefer MedicalEvent context over long vault recent/marker lists (section is clipped).
+  if (identity?.allergiesWithReactions?.trim()) {
+    parts.push(
+      `Allergies (with reactions): ${identity.allergiesWithReactions.trim()}.`,
+    );
+  }
+  if (identity?.preferredPharmacy?.trim()) {
+    parts.push(
+      `Preferred pharmacy: ${identity.preferredPharmacy.trim()}${
+        identity.preferredPharmacyPhone
+          ? ` (${identity.preferredPharmacyPhone})`
+          : ''
+      }.`,
+    );
+  }
+  if (identity?.primaryCareProvider?.trim()) {
+    parts.push(`PCP / NP: ${identity.primaryCareProvider.trim()}.`);
+  }
+  if (identity?.surgeriesHistory?.trim()) {
+    parts.push(
+      `Surgeries / hospitalizations: ${identity.surgeriesHistory.trim()}.`,
+    );
+  }
+  if (storyBlurb?.trim()) {
+    parts.push(`My Story (brief): ${clip(storyBlurb.trim(), 120)}`);
+  }
   for (const extra of extras.slice(0, 3)) {
     parts.push(extra);
   }
@@ -344,8 +405,13 @@ export async function compileSBAR(
   }
 
   const appointment = resolveAppointment(patientId, input.appointmentId, now);
-  const docs = documentsToBring(patientId, now);
+  const docs = documentsToBring(patientId, now, input.specialtyPackId);
   const displayName = profile.preferredName?.trim() || profile.fullName;
+
+  const [identity, story] = await Promise.all([
+    getVisitIdentity(patientId),
+    getPatientStory(patientId),
+  ]);
 
   let events: MedicalEventRecord[] = [];
   if (input.includeMedicalEvents !== false) {
@@ -361,7 +427,7 @@ export async function compileSBAR(
 
   const summarized = summarizeMedicalEvents(events);
   for (const extra of summarized.documentExtras) {
-    if (!docs.includes(extra) && docs.length < 6) docs.push(extra);
+    if (!docs.includes(extra) && docs.length < 8) docs.push(extra);
   }
 
   const sections: SBARSections = {
@@ -371,8 +437,14 @@ export async function compileSBAR(
       profile.relationshipLabel,
       input.visitReason,
       appointment,
+      identity,
     ),
-    background: buildBackground(profile, summarized.backgroundExtras),
+    background: buildBackground(
+      profile,
+      summarized.backgroundExtras,
+      identity,
+      story?.body,
+    ),
     assessment: buildAssessment(
       input.caregiverNotes,
       summarized.assessmentExtras,

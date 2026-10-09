@@ -2,7 +2,6 @@ import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,7 +13,6 @@ import {
   DEMO_SELF_ID,
   getHousehold,
 } from '../data/caregiverHousehold';
-import { getPatientVaultProfile } from '../data/patientVault';
 import { listAgendaItemsDone } from '../db/agendaMarks';
 import {
   getMostRecentCaregiverAdvice,
@@ -25,10 +23,14 @@ import {
   compileWeeklyDigest,
   createLiveDigestLoaders,
 } from '../services/digestEngine';
+import {
+  EXTERNAL_TODO_READINESS,
+  ESP32_CHECKLIST_READINESS,
+} from '../services/todoConnector';
 import type { DigestDependantRef } from '../types/digest';
-import { formatHealthStory } from '../utils/healthStory';
 import {
   buildHomeAgenda,
+  splitTodayBySelf,
   type HomeAgenda,
   type HomeAgendaItem,
 } from '../utils/homeAgenda';
@@ -72,6 +74,58 @@ function SectionHeadingLink({
   );
 }
 
+function AgendaRows({
+  items,
+  more,
+  onItemPress,
+}: {
+  items: { id: string; label: string; done: boolean; href?: string }[];
+  more?: number;
+  onItemPress?: (item: {
+    id: string;
+    label: string;
+    done: boolean;
+    href?: string;
+  }) => void;
+}) {
+  return (
+    <>
+      {items.map((item) => {
+        const row = (
+          <View style={styles.mirrorRow}>
+            <Text
+              style={[styles.mirrorTick, item.done && styles.mirrorTickDone]}
+            >
+              {item.done ? '✓' : '○'}
+            </Text>
+            <Text
+              style={[styles.mirrorLabel, item.done && styles.mirrorLabelDone]}
+              numberOfLines={2}
+            >
+              {item.label}
+            </Text>
+          </View>
+        );
+        if (item.href || onItemPress) {
+          return (
+            <Pressable
+              key={item.id}
+              onPress={() => onItemPress?.(item)}
+              accessibilityRole="link"
+            >
+              {row}
+            </Pressable>
+          );
+        }
+        return <View key={item.id}>{row}</View>;
+      })}
+      {more && more > 0 ? (
+        <Text style={styles.moreHint}>+{more} more</Text>
+      ) : null}
+    </>
+  );
+}
+
 function groupWeekByPerson(items: HomeAgendaItem[]): {
   key: string;
   label: string;
@@ -90,16 +144,20 @@ function groupWeekByPerson(items: HomeAgendaItem[]): {
   return [...map.entries()].map(([key, v]) => ({ key, ...v }));
 }
 
+function orderToday(items: HomeAgendaItem[]) {
+  const open = items.filter((i) => !i.done);
+  const done = items.filter((i) => i.done);
+  return [...open, ...done];
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [story, setStory] = useState('');
   const [family, setFamily] = useState<DigestDependantRef[]>([]);
   const [agenda, setAgenda] = useState<HomeAgenda | null>(null);
   const [recentAdvice, setRecentAdvice] =
     useState<CaregiverAdviceSnippet | null>(null);
-  const [showSymptomPicker, setShowSymptomPicker] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -114,12 +172,6 @@ export default function HomeScreen() {
         listAgendaItemsDone(dateKey),
         getMostRecentCaregiverAdvice({ caregiverId: DEMO_CAREGIVER_ID, now }),
       ]);
-      const selfVault = getPatientVaultProfile(DEMO_SELF_ID);
-      setStory(
-        selfVault
-          ? formatHealthStory(selfVault)
-          : 'Your vault profile is empty.',
-      );
       const household = getHousehold(DEMO_CAREGIVER_ID, now);
       setFamily(
         (household?.dependants ?? [])
@@ -141,18 +193,18 @@ export default function HomeScreen() {
     }, [load]),
   );
 
-  const todayList = useMemo(() => {
-    const items = agenda?.today ?? [];
-    const open = items.filter((i) => !i.done);
-    const done = items.filter((i) => i.done);
-    const ordered = [...open, ...done];
+  const { myHealthSummary, myHealthOpenCount, todayHousehold } = useMemo(() => {
+    const split = splitTodayBySelf(agenda?.today ?? [], DEMO_SELF_ID);
+    const selfOrdered = orderToday(split.self);
+    const openSelf = selfOrdered.filter((i) => !i.done);
+    const householdOrdered = orderToday(split.household);
     const rows: {
       id: string;
       label: string;
       done: boolean;
       href?: string;
     }[] = [];
-    if (recentAdvice) {
+    if (recentAdvice && recentAdvice.patientId !== DEMO_SELF_ID) {
       rows.push({
         id: `advice-${recentAdvice.updatedAt}`,
         label: `${recentAdvice.nickname}: ${recentAdvice.text}`,
@@ -160,7 +212,7 @@ export default function HomeScreen() {
         href: recentAdvice.href,
       });
     }
-    for (const item of ordered) {
+    for (const item of householdOrdered) {
       rows.push({
         id: item.id,
         label: item.label,
@@ -168,9 +220,22 @@ export default function HomeScreen() {
         href: item.href,
       });
     }
+    const openMeds = openSelf.filter((i) => i.kind === 'med').length;
+    const openOther = openSelf.filter((i) => i.kind !== 'med').length;
+    let summary = 'Nothing due today · open My Day checklist';
+    if (openSelf.length > 0) {
+      const bits: string[] = [];
+      if (openMeds) bits.push(`${openMeds} med${openMeds === 1 ? '' : 's'}`);
+      if (openOther) bits.push(`${openOther} to-do${openOther === 1 ? '' : 's'}`);
+      summary = `${bits.join(' · ')} open · tap for My Day checklist`;
+    }
     return {
-      shown: rows.slice(0, 5),
-      more: Math.max(0, rows.length - 5),
+      myHealthSummary: summary,
+      myHealthOpenCount: openSelf.length,
+      todayHousehold: {
+        shown: rows.slice(0, 5),
+        more: Math.max(0, rows.length - 5),
+      },
     };
   }, [agenda, recentAdvice]);
 
@@ -189,17 +254,8 @@ export default function HomeScreen() {
         ? styles.miniTileCompactMerged
         : styles.miniTile;
 
-  const pickerPeople: DigestDependantRef[] = [
-    {
-      patientId: DEMO_SELF_ID,
-      displayName: 'Myself',
-      nickname: 'Myself',
-      role: 'self',
-      ageYears: 42,
-      city: 'Regina',
-    },
-    ...family,
-  ];
+  const selfHub = `/patient/${DEMO_SELF_ID}` as const;
+  const todayHref = '/digest/daily' as const;
 
   if (busy && !agenda) {
     return (
@@ -225,98 +281,54 @@ export default function HomeScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.disclaimer}>
-        A Vault for you and your families health to keep safe, provide summaries
-        and ask questions of — but there are no diagnoses.
+        Family Health Vault — summaries and questions only. No diagnoses.
       </Text>
 
-      <SectionHeadingLink
-        href={`/patient/${DEMO_SELF_ID}`}
-        label="Myself"
-      />
-      <Link href={`/patient/${DEMO_SELF_ID}`} asChild>
-        <Pressable style={styles.tile} accessibilityRole="link">
-          <Text style={styles.tileBody} numberOfLines={3}>
-            {story}
-          </Text>
+      <SectionHeadingLink href={selfHub} label="My Health" />
+      <Link href={selfHub} asChild>
+        <Pressable style={styles.tileCompact} accessibilityRole="link">
+          <Text style={styles.myHealthSummary}>{myHealthSummary}</Text>
+          {myHealthOpenCount > 0 ? (
+            <Text style={styles.tileHint}>
+              {myHealthOpenCount} item{myHealthOpenCount === 1 ? '' : 's'} on My
+              Day
+            </Text>
+          ) : null}
         </Pressable>
       </Link>
+
+      {todayHousehold.shown.length > 0 ? (
+        <>
+          <SectionHeadingLink href={todayHref} label="Today" />
+          <Link href={todayHref} asChild>
+            <Pressable style={styles.tileCompact} accessibilityRole="link">
+              <AgendaRows
+                items={todayHousehold.shown}
+                more={todayHousehold.more}
+              />
+            </Pressable>
+          </Link>
+        </>
+      ) : null}
 
       <SectionHeadingLink href="/family" label="My Family" />
-      <Link href="/family-feed" asChild>
-        <Pressable style={styles.quickLink}>
-          <Text style={styles.quickLinkText}>
-            LTC facility feed (EHR read-only) →
-          </Text>
-        </Pressable>
-      </Link>
-      {family.length >= 4 ? (
-        <Link href="/family" asChild>
-          <Pressable style={styles.tile} accessibilityRole="link">
-            <Text style={styles.tileBody}>
-              {family.length} people — open roster for everyone (avoids cluttering
-              Home)
+      <View style={styles.familyRow}>
+        {family.map((p) => (
+          <Pressable
+            key={p.patientId}
+            style={familyTileStyle}
+            accessibilityRole="link"
+            onPress={() => router.push(`/patient/${p.patientId}`)}
+          >
+            <Text style={styles.miniNick} numberOfLines={1}>
+              {p.nickname}
             </Text>
           </Pressable>
-        </Link>
-      ) : (
-        <View style={styles.familyRow}>
-          {family.map((p) => (
-            <Pressable
-              key={p.patientId}
-              style={familyTileStyle}
-              accessibilityRole="link"
-              onPress={() => router.push(`/patient/${p.patientId}`)}
-            >
-              <Text
-                style={
-                  familyDensity === 'dense'
-                    ? styles.miniNickDenseMerged
-                    : styles.miniNick
-                }
-                numberOfLines={1}
-              >
-                {p.nickname}
-              </Text>
-              {familyDensity === 'roomy' ? (
-                <Text style={styles.miniMeta}>
-                  {p.ageYears}y · {p.city}
-                </Text>
-              ) : familyDensity === 'compact' ? (
-                <Text style={styles.miniMeta}>{p.ageYears}y</Text>
-              ) : null}
-            </Pressable>
-          ))}
-        </View>
-      )}
-
-      <SectionHeadingLink href="/digest/daily" label="Today" />
-      {todayList.shown.length > 0 ? (
-        <Link href="/digest/daily" asChild>
-          <Pressable style={styles.tileCompact} accessibilityRole="link">
-            {todayList.shown.map((item) => (
-              <View key={item.id} style={styles.mirrorRow}>
-                <Text
-                  style={[styles.mirrorTick, item.done && styles.mirrorTickDone]}
-                >
-                  {item.done ? '✓' : '○'}
-                </Text>
-                <Text
-                  style={[
-                    styles.mirrorLabel,
-                    item.done && styles.mirrorLabelDone,
-                  ]}
-                  numberOfLines={2}
-                >
-                  {item.label}
-                </Text>
-              </View>
-            ))}
-            {todayList.more > 0 ? (
-              <Text style={styles.moreHint}>+{todayList.more} more</Text>
-            ) : null}
-          </Pressable>
-        </Link>
-      ) : null}
+        ))}
+        {family.length === 0 ? (
+          <Text style={styles.tileBody}>No family members on file</Text>
+        ) : null}
+      </View>
 
       <SectionHeadingLink href="/digest/weekly" label="My Week" />
       <Link href="/digest/weekly" asChild>
@@ -329,7 +341,10 @@ export default function HomeScreen() {
                 <Text style={styles.weekGroupTitle}>{g.label}</Text>
                 {g.items.slice(0, 2).map((item) => (
                   <Text key={item.id} style={styles.bullet} numberOfLines={2}>
-                    · {item.label.replace(`${g.label} — `, '').replace(`${g.label}: `, '')}
+                    ·{' '}
+                    {item.label
+                      .replace(`${g.label} — `, '')
+                      .replace(`${g.label}: `, '')}
                   </Text>
                 ))}
               </View>
@@ -338,18 +353,15 @@ export default function HomeScreen() {
         </Pressable>
       </Link>
 
-      <SectionHeadingLink
-        label="Symptom Checker"
-        onPress={() => setShowSymptomPicker(true)}
-      />
-      <Pressable
-        style={styles.primary}
-        onPress={() => setShowSymptomPicker(true)}
-      >
-        <Text style={styles.primarySub}>
-          Life-threatening check first → then 811 call prep when needed
-        </Text>
-      </Pressable>
+      <Text style={styles.section}>Symptom Checker</Text>
+      <Link href="/symptom-checker" asChild>
+        <Pressable style={styles.primary} accessibilityRole="link">
+          <Text style={styles.primarySub}>
+            Life-threatening check first → then 811 prep · choose who on the next
+            screen
+          </Text>
+        </Pressable>
+      </Link>
 
       <Text style={styles.devSection}>Developer</Text>
       <Link href="/qa-links" asChild>
@@ -362,41 +374,12 @@ export default function HomeScreen() {
           <Text style={styles.devText}>QA sandbox</Text>
         </Pressable>
       </Link>
-
-      <Modal
-        visible={showSymptomPicker}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowSymptomPicker(false)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setShowSymptomPicker(false)}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Who are these symptoms for?</Text>
-            {pickerPeople.map((p) => (
-              <Pressable
-                key={p.patientId}
-                style={styles.modalRow}
-                onPress={() => {
-                  setShowSymptomPicker(false);
-                  router.push(`/patient/${p.patientId}/call811Prep`);
-                }}
-              >
-                <Text style={styles.modalNick}>{p.nickname}</Text>
-                <Text style={styles.modalMeta}>{p.displayName}</Text>
-              </Pressable>
-            ))}
-            <Pressable
-              style={styles.modalCancel}
-              onPress={() => setShowSymptomPicker(false)}
-            >
-              <Text style={styles.modalCancelText}>Cancel</Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Modal>
+      <View style={styles.devRow}>
+        <Text style={styles.devText}>
+          {EXTERNAL_TODO_READINESS.label} — {EXTERNAL_TODO_READINESS.status}
+        </Text>
+        <Text style={styles.devHint}>{ESP32_CHECKLIST_READINESS.summary}</Text>
+      </View>
     </ScrollView>
   );
 }
@@ -440,8 +423,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textDecorationLine: 'underline',
   },
-  quickLink: { paddingVertical: 4, marginBottom: 4 },
-  quickLinkText: { fontSize: 14, fontWeight: '600', color: '#0f3d3e' },
   tile: {
     backgroundColor: '#ffffff',
     borderRadius: 12,
@@ -460,12 +441,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   tileBody: { fontSize: 14, color: '#355556', lineHeight: 20 },
-  todayMeta: {
-    fontSize: 11,
-    color: '#5a7374',
-    marginBottom: 4,
-    fontWeight: '600',
+  myHealthSummary: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f3d3e',
   },
+  tileHint: { fontSize: 13, color: '#5a7374', marginTop: 2 },
   mirrorRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -527,12 +508,6 @@ const styles = StyleSheet.create({
     minWidth: 56,
   },
   miniNick: { fontSize: 17, fontWeight: '700', color: '#0f3d3e' },
-  miniNickDenseMerged: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0f3d3e',
-  },
-  miniMeta: { marginTop: 2, fontSize: 12, color: '#5a7374' },
   primary: {
     backgroundColor: '#0f3d3e',
     borderRadius: 12,
@@ -554,35 +529,7 @@ const styles = StyleSheet.create({
     color: '#8aa0a0',
     textTransform: 'uppercase',
   },
-  devRow: { paddingVertical: 8 },
+  devRow: { paddingVertical: 8, gap: 2 },
   devText: { fontSize: 13, color: '#5a7374' },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 61, 62, 0.45)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    backgroundColor: '#f4f7f5',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    padding: 20,
-    gap: 8,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0f3d3e',
-    marginBottom: 6,
-  },
-  modalRow: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#d5e2e2',
-  },
-  modalNick: { fontSize: 16, fontWeight: '700', color: '#0f3d3e' },
-  modalMeta: { fontSize: 12, color: '#5a7374', marginTop: 2 },
-  modalCancel: { alignItems: 'center', paddingVertical: 12 },
-  modalCancelText: { color: '#5a7374', fontWeight: '600' },
+  devHint: { fontSize: 11, color: '#8aa0a0', lineHeight: 15 },
 });

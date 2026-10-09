@@ -3,6 +3,12 @@ jest.mock('../db/medicalEvents', () => ({
   saveMedicalEvent: jest.fn(),
   getMedicalEventById: jest.fn(async () => null),
 }));
+jest.mock('../db/visitIdentity', () => ({
+  getVisitIdentity: jest.fn(async () => null),
+}));
+jest.mock('../db/patientStory', () => ({
+  getPatientStory: jest.fn(async () => null),
+}));
 
 import {
   compileSBAR,

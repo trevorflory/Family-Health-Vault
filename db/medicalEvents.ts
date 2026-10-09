@@ -120,6 +120,77 @@ export async function listMedicalEventsForPatient(
   return rows.map(normalizeRecord);
 }
 
+export async function listAllMedicalEvents(): Promise<MedicalEventRecord[]> {
+  const db = await getHealthcareDb();
+  const rows = await db.getAllAsync<MedicalEventRecord>(
+    `SELECT ${SELECT_COLS} FROM MedicalEvents ORDER BY updatedAt DESC`,
+  );
+  return rows.map(normalizeRecord);
+}
+
+/** Upsert a full row (vault pack import — preserves parsedJson). */
+export async function upsertMedicalEventRecord(
+  row: MedicalEventRecord,
+): Promise<MedicalEventRecord> {
+  const db = await getHealthcareDb();
+  const existing = await db.getFirstAsync<{ id: string; createdAt: string }>(
+    'SELECT id, createdAt FROM MedicalEvents WHERE id = ?',
+    [row.id],
+  );
+  const record = normalizeRecord({
+    ...row,
+    createdAt: existing?.createdAt ?? row.createdAt,
+    updatedAt: row.updatedAt || new Date().toISOString(),
+  });
+
+  if (existing) {
+    await db.runAsync(
+      `UPDATE MedicalEvents
+       SET patientId = ?, kind = ?, sourceUri = ?, rawText = ?, parsedJson = ?,
+           status = ?, sourceType = ?, sourceAuthorityId = ?, externalId = ?,
+           lastSyncedAt = ?, updatedAt = ?
+       WHERE id = ?`,
+      [
+        record.patientId,
+        record.kind,
+        record.sourceUri,
+        record.rawText,
+        record.parsedJson,
+        record.status,
+        record.sourceType,
+        record.sourceAuthorityId,
+        record.externalId,
+        record.lastSyncedAt,
+        record.updatedAt,
+        record.id,
+      ],
+    );
+  } else {
+    await db.runAsync(
+      `INSERT INTO MedicalEvents
+        (id, patientId, kind, sourceUri, rawText, parsedJson, status,
+         sourceType, sourceAuthorityId, externalId, lastSyncedAt, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        record.id,
+        record.patientId,
+        record.kind,
+        record.sourceUri,
+        record.rawText,
+        record.parsedJson,
+        record.status,
+        record.sourceType,
+        record.sourceAuthorityId,
+        record.externalId,
+        record.lastSyncedAt,
+        record.createdAt,
+        record.updatedAt,
+      ],
+    );
+  }
+  return record;
+}
+
 export async function getMedicalEventById(
   id: string,
 ): Promise<MedicalEventRecord | null> {

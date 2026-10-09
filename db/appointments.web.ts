@@ -1,13 +1,14 @@
 /**
- * Web appointments store (sessionStorage-backed).
+ * Web appointments store — localStorage + vault host push for multi-device dogfood.
  */
 
 import type { DigestAppointment } from '../types/digest';
 import {
-  clearSessionMap,
-  loadSessionMap,
-  persistSessionMap,
-} from './webSessionMap';
+  clearWebLocalMap,
+  loadWebLocalMap,
+  persistWebLocalMap,
+  scheduleVaultHostPushFromStore,
+} from './webLocalMap';
 
 interface AppointmentRow extends DigestAppointment {
   patientId: string;
@@ -15,10 +16,10 @@ interface AppointmentRow extends DigestAppointment {
 }
 
 const STORAGE_KEY = 'healthcare.web.appointments.v1';
-const memoryStore = loadSessionMap<AppointmentRow>(STORAGE_KEY);
+const memoryStore = loadWebLocalMap<AppointmentRow>(STORAGE_KEY);
 
 function persist(): void {
-  persistSessionMap(STORAGE_KEY, memoryStore);
+  persistWebLocalMap(STORAGE_KEY, memoryStore);
 }
 
 export async function upsertAppointment(
@@ -35,6 +36,7 @@ export async function upsertAppointment(
   };
   memoryStore.set(appointment.appointmentId, row);
   persist();
+  scheduleVaultHostPushFromStore();
   return { ...appointment, source };
 }
 
@@ -64,9 +66,10 @@ export async function listAppointmentsForPatient(
 export async function deleteAppointment(appointmentId: string): Promise<void> {
   memoryStore.delete(appointmentId);
   persist();
+  scheduleVaultHostPushFromStore();
 }
 
 export function __resetAppointmentsForTests(): void {
   memoryStore.clear();
-  clearSessionMap(STORAGE_KEY);
+  clearWebLocalMap(STORAGE_KEY);
 }

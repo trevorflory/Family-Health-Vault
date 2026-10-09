@@ -1,7 +1,12 @@
+/**
+ * Web visit goals — localStorage durability (same device). Not in vault pack by default.
+ */
+
 import {
-  loadSessionMap,
-  persistSessionMap,
-} from './webSessionMap';
+  clearWebLocalMap,
+  loadWebLocalMap,
+  persistWebLocalMap,
+} from './webLocalMap';
 
 export interface VisitGoalDraft {
   patientId: string;
@@ -11,10 +16,10 @@ export interface VisitGoalDraft {
 }
 
 const STORAGE_KEY = 'healthcare.web.visitGoals.v1';
-const memoryStore = loadSessionMap<VisitGoalDraft>(STORAGE_KEY);
+const memoryStore = loadWebLocalMap<VisitGoalDraft>(STORAGE_KEY);
 
 function persist(): void {
-  persistSessionMap(STORAGE_KEY, memoryStore);
+  persistWebLocalMap(STORAGE_KEY, memoryStore);
 }
 
 function key(patientId: string, appointmentId: string): string {
@@ -48,4 +53,9 @@ export async function listVisitGoals(): Promise<VisitGoalDraft[]> {
   return [...memoryStore.values()].sort((a, b) =>
     b.updatedAt.localeCompare(a.updatedAt),
   );
+}
+
+export function __resetVisitGoalsForTests(): void {
+  memoryStore.clear();
+  clearWebLocalMap(STORAGE_KEY);
 }

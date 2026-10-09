@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
 import { useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,14 +13,25 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import {
+  DEMO_CAREGIVER_ID,
+  getHousehold,
+} from '../../../data/caregiverHousehold';
 import { FOI_JURISDICTION_OPTIONS } from '../../../data/foiJurisdictions';
 import {
   HEALTH_AUTHORITIES,
   facilitiesForJurisdiction,
 } from '../../../data/healthAuthorities';
 import { saveFOIRequest } from '../../../db/foiRequests';
+import { getProfileOverride } from '../../../db/profileOverrides';
+import { getVisitIdentity } from '../../../db/visitIdentity';
+import {
+  buildFoiIdentityDefaults,
+  type FoiPatientMeta,
+} from '../../../services/foiIdentityDefaults';
 import { generateFOIPDF } from '../../../services/foiGenerator';
 import { getLegalMeta } from '../../../services/foiTemplate';
+import { FOI_WIZARD_NOTICE } from '../../../services/samdNotices';
 import type {
   AuthorityAttachment,
   CanadianJurisdiction,
@@ -36,31 +47,27 @@ const SCOPE_OPTIONS: { id: FOIScopeItem; label: string }[] = [
   { id: 'SPECIALIST_NOTES', label: 'Specialist consult notes' },
 ];
 
-const DEMO_PATIENTS: Record<
-  string,
-  { fullName: string; dateOfBirth: string; encryptedPhn: string }
-> = {
-  'pt-1001': {
-    fullName: 'Avery Chen',
-    dateOfBirth: '1968-04-12',
-    encryptedPhn: '••••-•••-8841',
-  },
-  'pt-2044': {
-    fullName: 'Jordan Okonkwo',
-    dateOfBirth: '1975-11-03',
-    encryptedPhn: '••••-•••-2290',
-  },
-};
+const JURISDICTION_CODES = new Set(
+  FOI_JURISDICTION_OPTIONS.map((j) => j.code),
+);
+
+function householdFallbackName(patientId: string): string {
+  const household = getHousehold(DEMO_CAREGIVER_ID);
+  const slot = household?.dependants.find(
+    (d) => d.dependant.patientId === patientId,
+  );
+  return slot?.dependant.nickname ?? slot?.dependant.displayName ?? 'Patient';
+}
 
 type WizardStep = 1 | 2 | 3 | 4;
 
 export default function FOIWizardScreen() {
   const { id: patientId } = useLocalSearchParams<{ id: string }>();
-  const patientMeta = DEMO_PATIENTS[patientId ?? ''] ?? {
-    fullName: 'Unknown Patient',
+  const [patientMeta, setPatientMeta] = useState<FoiPatientMeta>({
+    fullName: householdFallbackName(patientId ?? ''),
     dateOfBirth: '1900-01-01',
-    encryptedPhn: '••••-•••-0000',
-  };
+    encryptedPhn: '••••-•••-----',
+  });
 
   const [step, setStep] = useState<WizardStep>(1);
   const [jurisdiction, setJurisdiction] = useState<CanadianJurisdiction>('SK');
@@ -82,6 +89,42 @@ export default function FOIWizardScreen() {
   const [requestId, setRequestId] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!patientId) return;
+    let cancelled = false;
+    void (async () => {
+      const [identity, override] = await Promise.all([
+        getVisitIdentity(patientId),
+        getProfileOverride(patientId),
+      ]);
+      if (cancelled) return;
+
+      const defaults = buildFoiIdentityDefaults({
+        identity,
+        preferredName: override?.preferredName,
+        householdFallbackName: householdFallbackName(patientId),
+        jurisdictionCodes: JURISDICTION_CODES,
+      });
+      setPatientMeta(defaults.patientMeta);
+      setApplicantName(defaults.applicantName);
+      if (defaults.email) setEmail((e) => e || defaults.email!);
+      if (defaults.phone) setPhone((p) => p || defaults.phone!);
+      if (defaults.mailingAddress) {
+        setMailingAddress((m) => m || defaults.mailingAddress!);
+      }
+      if (defaults.jurisdiction) {
+        setJurisdiction(defaults.jurisdiction);
+        const next = facilitiesForJurisdiction(defaults.jurisdiction);
+        setFacilityId(next[0]?.id ?? '');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Intentionally once per patientId — avoid resetting user edits mid-wizard.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patientId]);
 
   const facilities = useMemo(
     () => facilitiesForJurisdiction(jurisdiction),
@@ -268,6 +311,7 @@ export default function FOIWizardScreen() {
         Patient {patientMeta.fullName} · PHN {patientMeta.encryptedPhn} ·{' '}
         {legal.actShortName}
       </Text>
+      <Text style={styles.sub}>{FOI_WIZARD_NOTICE}</Text>
 
       {step === 1 && (
         <View style={styles.card}>

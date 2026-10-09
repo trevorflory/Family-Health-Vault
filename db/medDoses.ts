@@ -95,6 +95,18 @@ export async function listMedDosesGivenBetween(
   );
 }
 
+export async function listMedDoseMarksForDate(
+  dateKey: string,
+): Promise<MedDoseMark[]> {
+  await ensureTable();
+  const db = await getHealthcareDb();
+  return db.getAllAsync<MedDoseMark>(
+    `SELECT id, patientId, medicationId, dateKey, markedAt
+     FROM MedDoseMarks WHERE dateKey = ? ORDER BY patientId ASC`,
+    [dateKey],
+  );
+}
+
 export async function clearMedDoseGiven(
   patientId: string,
   medicationId: string,

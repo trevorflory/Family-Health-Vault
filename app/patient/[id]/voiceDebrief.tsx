@@ -57,7 +57,10 @@ function Waveform({ active, seed }: { active: boolean; seed: number }) {
 }
 
 export default function VoiceDebriefScreen() {
-  const { id: patientId } = useLocalSearchParams<{ id: string }>();
+  const { id: patientId, appointmentId } = useLocalSearchParams<{
+    id: string;
+    appointmentId?: string;
+  }>();
   const router = useRouter();
 
   const [stage, setStage] = useState<Stage>('idle');
@@ -117,6 +120,7 @@ export default function VoiceDebriefScreen() {
         patientId,
         audioUri: stopped.uri,
         status: 'PENDING_REVIEW',
+        appointmentId: typeof appointmentId === 'string' ? appointmentId : undefined,
       });
 
       setTranscript(result.transcript);
@@ -179,6 +183,8 @@ export default function VoiceDebriefScreen() {
           actionItems: extracted.actionItems.map((a) => a.trim()).filter(Boolean),
         },
         eventId,
+        appointmentId:
+          typeof appointmentId === 'string' ? appointmentId : undefined,
       });
       setEventId(record.id);
       setStage('saved');

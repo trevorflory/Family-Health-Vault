@@ -7,7 +7,9 @@ import {
   buildHomeAgenda,
   buildWeekViewRows,
   filterWeekViewRows,
+  formatWeekRowLabel,
   formatWeekWhen,
+  coreWithoutPerson,
 } from '../utils/homeAgenda';
 
 const NOW = new Date('2026-09-14T07:00:00');
@@ -65,6 +67,26 @@ describe('homeAgenda', () => {
     const byPriority = filterWeekViewRows(rows, { sort: 'priority' });
     expect(byPriority[0].priority).toBeLessThanOrEqual(
       byPriority[byPriority.length - 1].priority,
+    );
+  });
+
+  it('omits redundant person/date in week row labels by sort context', () => {
+    const row = {
+      id: 't1',
+      coreLabel: 'Book follow-up after nephrology',
+      label: 'Book follow-up after nephrology',
+      nickname: 'Dad',
+      patientId: 'pt-7801',
+      startsAt: '2026-09-14T14:00:00',
+      priority: 1,
+    };
+    expect(formatWeekRowLabel(row, 'person', NOW)).not.toMatch(/Dad/i);
+    expect(formatWeekRowLabel(row, 'person', NOW)).toMatch(/Book follow-up/);
+    expect(formatWeekRowLabel(row, 'day', NOW)).toMatch(/^Dad ·/);
+    expect(formatWeekRowLabel(row, 'day', NOW)).not.toMatch(/Sep|2026-09/);
+    expect(formatWeekRowLabel(row, 'priority', NOW)).toMatch(/^Dad ·/);
+    expect(coreWithoutPerson('Book follow-up for Dad after nephrology', 'Dad')).toBe(
+      'Book follow-up after nephrology',
     );
   });
 });

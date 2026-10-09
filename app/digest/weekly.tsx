@@ -30,6 +30,8 @@ import type { DigestAppointment, WeeklyDigestPayload } from '../../types/digest'
 import {
   buildWeekViewRows,
   filterWeekViewRows,
+  formatWeekRowLabel,
+  groupWeekViewRows,
   type WeekViewSort,
 } from '../../utils/homeAgenda';
 
@@ -54,7 +56,7 @@ export default function WeeklyDigestScreen() {
   const [icsPaste, setIcsPaste] = useState('');
   const [importPatientId, setImportPatientId] = useState(DEMO_DAD_ID);
   const [calendarBusy, setCalendarBusy] = useState(false);
-  const [sort, setSort] = useState<WeekViewSort>('priority');
+  const [sort, setSort] = useState<WeekViewSort>('person');
   const [dayFilter, setDayFilter] = useState<DayFilter>('all');
   const [personFilter, setPersonFilter] = useState<PersonFilter>('all');
 
@@ -121,6 +123,11 @@ export default function WeeklyDigestScreen() {
       .map((r) => ({ ...r, done: agendaDone.has(r.id) }))
       .sort((a, b) => Number(a.done) - Number(b.done));
   }, [digest, sort, dayFilter, personFilter, agendaDone]);
+
+  const weekSections = useMemo(
+    () => groupWeekViewRows(filteredRows, sort),
+    [filteredRows, sort],
+  );
 
   async function toggleRow(itemId: string, done: boolean) {
     setAgendaDone((prev) => {
@@ -220,52 +227,160 @@ export default function WeeklyDigestScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      <Text style={styles.heading}>My Week</Text>
       <Text style={styles.kicker}>
-        Rolling window · {digest.windowStart} → {digest.windowEnd}
-      </Text>
-      <Text style={styles.heading}>Weekly Overview</Text>
-      <Text style={styles.lede}>{digest.headline}</Text>
-      <Text style={styles.narrative}>{digest.narrativeSummary}</Text>
-      <Text style={styles.note}>
-        Planning view for the week — priorities and schedule. Medication
-        adherence is on My Family; 7-day vitals live on each person’s Appointment
-        Prep. Check off items to sync with Today / Daily.
+        {digest.windowStart} → {digest.windowEnd}
       </Text>
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Schedule & to-dos</Text>
-        {filteredRows.length === 0 ? (
+        <View style={styles.sortRow}>
+          {(
+            [
+              ['person', 'People'],
+              ['day', 'Day'],
+              ['priority', 'Priority'],
+            ] as const
+          ).map(([key, label]) => (
+            <Pressable
+              key={key}
+              style={[styles.sortChip, sort === key && styles.sortChipOn]}
+              onPress={() => setSort(key)}
+            >
+              <Text
+                style={[
+                  styles.sortChipText,
+                  sort === key && styles.sortChipTextOn,
+                ]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {weekSections.length === 0 ? (
           <Text style={styles.meta}>Nothing matches this view</Text>
         ) : (
-          filteredRows.map((row) => (
-            <View key={row.id} style={styles.row}>
-              <Pressable
-                onPress={() => void toggleRow(row.id, !row.done)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: row.done }}
-              >
-                <View style={[styles.checkbox, row.done && styles.checkboxOn]}>
-                  {row.done ? <Text style={styles.checkMark}>✓</Text> : null}
-                </View>
-              </Pressable>
-              {row.href ? (
-                <Link href={row.href} asChild>
-                  <Pressable style={styles.rowText}>
-                    <Text
-                      style={[styles.lineLink, row.done && styles.lineDone]}
+          weekSections.map((section) => (
+            <View key={section.key} style={styles.weekSection}>
+              <Text style={styles.weekSectionTitle}>{section.title}</Text>
+              {section.rows.map((row) => (
+                <View key={row.id} style={styles.row}>
+                  <Pressable
+                    onPress={() => void toggleRow(row.id, !row.done)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: row.done }}
+                  >
+                    <View
+                      style={[styles.checkbox, row.done && styles.checkboxOn]}
                     >
-                      {row.label}
-                    </Text>
+                      {row.done ? (
+                        <Text style={styles.checkMark}>✓</Text>
+                      ) : null}
+                    </View>
                   </Pressable>
-                </Link>
-              ) : (
-                <Text style={[styles.line, row.done && styles.lineDone]}>
-                  {row.label}
-                </Text>
-              )}
+                  {row.href ? (
+                    <Link href={row.href} asChild>
+                      <Pressable style={styles.rowText}>
+                        <Text
+                          style={[styles.lineLink, row.done && styles.lineDone]}
+                        >
+                          {formatWeekRowLabel(row, sort)}
+                        </Text>
+                      </Pressable>
+                    </Link>
+                  ) : (
+                    <Text style={[styles.line, row.done && styles.lineDone]}>
+                      {formatWeekRowLabel(row, sort)}
+                    </Text>
+                  )}
+                </View>
+              ))}
             </View>
           ))
         )}
+
+        <Text style={[styles.meta, styles.filterLabel]}>Filter day</Text>
+        <View style={styles.chipRow}>
+          <Pressable
+            style={[styles.chipSmall, dayFilter === 'all' && styles.chipOn]}
+            onPress={() => setDayFilter('all')}
+          >
+            <Text
+              style={[
+                styles.chipTextSmall,
+                dayFilter === 'all' && styles.chipTextOn,
+              ]}
+            >
+              All
+            </Text>
+          </Pressable>
+          {dayOptions.map((key) => (
+            <Pressable
+              key={key}
+              style={[styles.chipSmall, dayFilter === key && styles.chipOn]}
+              onPress={() => setDayFilter(key)}
+            >
+              <Text
+                style={[
+                  styles.chipTextSmall,
+                  dayFilter === key && styles.chipTextOn,
+                ]}
+              >
+                {new Date(`${key}T12:00:00`).toLocaleDateString('en-CA', {
+                  weekday: 'short',
+                  day: 'numeric',
+                })}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.meta}>Filter person</Text>
+        <View style={styles.chipRow}>
+          <Pressable
+            style={[styles.chipSmall, personFilter === 'all' && styles.chipOn]}
+            onPress={() => setPersonFilter('all')}
+          >
+            <Text
+              style={[
+                styles.chipTextSmall,
+                personFilter === 'all' && styles.chipTextOn,
+              ]}
+            >
+              All
+            </Text>
+          </Pressable>
+          {(household?.dependants ?? []).map((d) => (
+            <Pressable
+              key={d.dependant.patientId}
+              style={[
+                styles.chipSmall,
+                personFilter === d.dependant.patientId && styles.chipOn,
+              ]}
+              onPress={() => setPersonFilter(d.dependant.patientId)}
+            >
+              <Text
+                style={[
+                  styles.chipTextSmall,
+                  personFilter === d.dependant.patientId && styles.chipTextOn,
+                ]}
+              >
+                {d.dependant.nickname}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Week at a glance</Text>
+        <Text style={styles.lede}>{digest.headline}</Text>
+        <Text style={styles.narrative}>{digest.narrativeSummary}</Text>
+        <Text style={styles.note}>
+          Medication adherence is on My Family; vitals live on each person’s
+          care hub and Appointment Prep.
+        </Text>
       </View>
 
       <View style={styles.card}>
@@ -323,102 +438,6 @@ export default function WeeklyDigestScreen() {
         >
           <Text style={styles.secondaryBtnText}>Import pasted .ics</Text>
         </Pressable>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>View & sorting</Text>
-        <Text style={styles.meta}>Sort</Text>
-        <View style={styles.chipRow}>
-          {(
-            [
-              ['priority', 'Priority'],
-              ['day', 'Day'],
-              ['person', 'People'],
-            ] as const
-          ).map(([key, label]) => (
-            <Pressable
-              key={key}
-              style={[styles.chip, sort === key && styles.chipOn]}
-              onPress={() => setSort(key)}
-            >
-              <Text
-                style={[styles.chipText, sort === key && styles.chipTextOn]}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-        <Text style={styles.meta}>Day</Text>
-        <View style={styles.chipRow}>
-          <Pressable
-            style={[styles.chip, dayFilter === 'all' && styles.chipOn]}
-            onPress={() => setDayFilter('all')}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                dayFilter === 'all' && styles.chipTextOn,
-              ]}
-            >
-              All
-            </Text>
-          </Pressable>
-          {dayOptions.map((key) => (
-            <Pressable
-              key={key}
-              style={[styles.chip, dayFilter === key && styles.chipOn]}
-              onPress={() => setDayFilter(key)}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  dayFilter === key && styles.chipTextOn,
-                ]}
-              >
-                {new Date(`${key}T12:00:00`).toLocaleDateString('en-CA', {
-                  weekday: 'short',
-                  day: 'numeric',
-                })}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-        <Text style={styles.meta}>Person</Text>
-        <View style={styles.chipRow}>
-          <Pressable
-            style={[styles.chip, personFilter === 'all' && styles.chipOn]}
-            onPress={() => setPersonFilter('all')}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                personFilter === 'all' && styles.chipTextOn,
-              ]}
-            >
-              All
-            </Text>
-          </Pressable>
-          {(household?.dependants ?? []).map((d) => (
-            <Pressable
-              key={d.dependant.patientId}
-              style={[
-                styles.chip,
-                personFilter === d.dependant.patientId && styles.chipOn,
-              ]}
-              onPress={() => setPersonFilter(d.dependant.patientId)}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  personFilter === d.dependant.patientId && styles.chipTextOn,
-                ]}
-              >
-                {d.dependant.nickname}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
       </View>
 
       <Link href="/" asChild>
@@ -520,6 +539,41 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: '#0f3d3e', borderColor: '#0f3d3e' },
   chipText: { color: '#143536', fontWeight: '600', fontSize: 13 },
   chipTextOn: { color: '#f4f7f5' },
+  sortRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 },
+  sortChip: {
+    borderWidth: 1,
+    borderColor: '#b7caca',
+    borderRadius: 14,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+  },
+  sortChipOn: { backgroundColor: '#0f3d3e', borderColor: '#0f3d3e' },
+  sortChipText: { color: '#143536', fontWeight: '600', fontSize: 12 },
+  sortChipTextOn: { color: '#f4f7f5' },
+  chipSmall: {
+    borderWidth: 1,
+    borderColor: '#d5e2e2',
+    borderRadius: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  chipTextSmall: { color: '#5a7374', fontWeight: '600', fontSize: 11 },
+  filterLabel: { marginTop: 10 },
+  weekSection: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#e7f1f1',
+    gap: 6,
+  },
+  weekSectionTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#5a7374',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginBottom: 2,
+  },
   icsInput: {
     minHeight: 100,
     borderWidth: 1,

@@ -132,6 +132,8 @@ export interface ProcessVisitDebriefInput {
   whisperUrl?: string;
   fallbackTranscript?: string;
   status?: MedicalEventRecord['status'];
+  /** When recording from Appointments hub. */
+  appointmentId?: string;
 }
 
 /**
@@ -161,7 +163,12 @@ export async function processVisitDebrief(
     transcriptionSource = result.source;
   }
 
-  const extracted = extractVisitDebrief(transcript);
+  const extracted: VisitDebriefParsed = {
+    ...extractVisitDebrief(transcript),
+    ...(input.appointmentId
+      ? { appointmentId: input.appointmentId }
+      : null),
+  };
   const record = await saveMedicalEvent({
     patientId: input.patientId,
     kind: 'VISIT_DEBRIEF',
@@ -183,6 +190,7 @@ export async function confirmVisitDebrief(input: {
   transcript: string;
   extracted: VisitDebriefParsed;
   eventId?: string;
+  appointmentId?: string;
 }): Promise<MedicalEventRecord> {
   return saveMedicalEvent({
     id: input.eventId,
@@ -193,6 +201,11 @@ export async function confirmVisitDebrief(input: {
     parsed: {
       ...input.extracted,
       eventType: 'VISIT_DEBRIEF',
+      ...(input.appointmentId
+        ? { appointmentId: input.appointmentId }
+        : input.extracted.appointmentId
+          ? { appointmentId: input.extracted.appointmentId }
+          : null),
     },
     status: 'CONFIRMED',
   });
