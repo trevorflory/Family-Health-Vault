@@ -6,9 +6,12 @@
 import type { LabResultParsed, MedicalEventRecord, OcrParsedPayload } from '../types/db';
 import {
   TREND_BIOMARKER_CODES,
+  type LabReferenceBand,
   type TrendBiomarkerCode,
   resolveLabCode,
 } from './labCodes';
+
+export type BiomarkerFlag = 'IN_RANGE' | 'OUT_OF_RANGE' | 'UNKNOWN';
 
 export interface BiomarkerPoint {
   code: TrendBiomarkerCode;
@@ -19,13 +22,19 @@ export interface BiomarkerPoint {
   eventId: string;
   sourceType: string;
   loinc?: string;
+  /** Lab-printed range when present on the OCR/FHIR payload. */
+  referenceRange?: string;
+  flag: BiomarkerFlag;
+  direction?: 'up' | 'down' | 'flat';
 }
 
 export interface BiomarkerSeries {
   code: TrendBiomarkerCode;
   displayName: string;
   loinc?: string;
+  typicalRef?: LabReferenceBand;
   points: BiomarkerPoint[];
+  latestFlag: BiomarkerFlag;
 }
 
 function isOcrPayload(parsed: unknown): parsed is OcrParsedPayload {
@@ -49,6 +58,48 @@ function parseLabs(event: MedicalEventRecord): LabResultParsed[] {
 function toNumber(value: string): number | null {
   const n = Number.parseFloat(value);
   return Number.isFinite(n) ? n : null;
+}
+
+/** Parse simple "low-high" or "<x" / ">x" reference strings when present. */
+export function parseReferenceRangeBounds(
+  referenceRange: string | undefined,
+): { low?: number; high?: number } | null {
+  if (!referenceRange?.trim()) return null;
+  const text = referenceRange.trim();
+  const between = text.match(
+    /(-?\d+(?:\.\d+)?)\s*[-–to]+\s*(-?\d+(?:\.\d+)?)/i,
+  );
+  if (between) {
+    return {
+      low: Number.parseFloat(between[1]!),
+      high: Number.parseFloat(between[2]!),
+    };
+  }
+  const lt = text.match(/[≤<]\s*(-?\d+(?:\.\d+)?)/);
+  if (lt) return { high: Number.parseFloat(lt[1]!) };
+  const gt = text.match(/[≥>]\s*(-?\d+(?:\.\d+)?)/);
+  if (gt) return { low: Number.parseFloat(gt[1]!) };
+  return null;
+}
+
+export function flagAgainstBounds(
+  value: number,
+  bounds: { low?: number; high?: number } | null | undefined,
+): BiomarkerFlag {
+  if (!bounds || (bounds.low == null && bounds.high == null)) return 'UNKNOWN';
+  if (bounds.low != null && value < bounds.low) return 'OUT_OF_RANGE';
+  if (bounds.high != null && value > bounds.high) return 'OUT_OF_RANGE';
+  return 'IN_RANGE';
+}
+
+function directionBetween(
+  prev: number | undefined,
+  next: number,
+): 'up' | 'down' | 'flat' | undefined {
+  if (prev == null) return undefined;
+  const delta = next - prev;
+  if (Math.abs(delta) < 1e-6) return 'flat';
+  return delta > 0 ? 'up' : 'down';
 }
 
 /**
@@ -78,6 +129,11 @@ export function compileBiomarkerTrends(
       const value = toNumber(lab.value);
       if (value == null) continue;
       const code = def.code as TrendBiomarkerCode;
+      const printedBounds = parseReferenceRangeBounds(lab.referenceRange);
+      const typical = def.typicalRef
+        ? { low: def.typicalRef.low, high: def.typicalRef.high }
+        : null;
+      const flag = flagAgainstBounds(value, printedBounds ?? typical);
       const point: BiomarkerPoint = {
         code,
         displayName: def.displayName,
@@ -86,7 +142,9 @@ export function compileBiomarkerTrends(
         observedAt: event.lastSyncedAt ?? event.updatedAt ?? event.createdAt,
         eventId: event.id,
         sourceType: event.sourceType ?? 'OCR',
+        flag,
         ...(def.loinc ? { loinc: def.loinc } : {}),
+        ...(lab.referenceRange ? { referenceRange: lab.referenceRange } : {}),
       };
       const list = buckets.get(code) ?? [];
       list.push(point);
@@ -99,12 +157,19 @@ export function compileBiomarkerTrends(
       const points = (buckets.get(code) ?? []).sort((a, b) =>
         a.observedAt.localeCompare(b.observedAt),
       );
+      for (let i = 0; i < points.length; i++) {
+        const prev = points[i - 1]?.value;
+        points[i]!.direction = directionBetween(prev, points[i]!.value);
+      }
       const def = resolveLabCode(code);
+      const latestFlag = points.at(-1)?.flag ?? 'UNKNOWN';
       return {
         code,
         displayName: def?.displayName ?? code,
         ...(def?.loinc ? { loinc: def.loinc } : {}),
+        ...(def?.typicalRef ? { typicalRef: def.typicalRef } : {}),
         points,
+        latestFlag,
       };
     })
     .filter((s) => s.points.length > 0);

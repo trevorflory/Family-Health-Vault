@@ -57,11 +57,14 @@ function Waveform({ active, seed }: { active: boolean; seed: number }) {
 }
 
 export default function VoiceDebriefScreen() {
-  const { id: patientId, appointmentId } = useLocalSearchParams<{
+  const { id: patientId, appointmentId, mode } = useLocalSearchParams<{
     id: string;
     appointmentId?: string;
+    /** `during` = in-visit capture; default post-visit debrief. */
+    mode?: string;
   }>();
   const router = useRouter();
+  const duringVisit = mode === 'during';
 
   const [stage, setStage] = useState<Stage>('idle');
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -302,12 +305,16 @@ export default function VoiceDebriefScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.kicker}>Post-visit voice capture</Text>
-      <Text style={styles.heading}>Visit debrief</Text>
+      <Text style={styles.kicker}>
+        {duringVisit ? 'During-visit capture' : 'Post-visit voice capture'}
+      </Text>
+      <Text style={styles.heading}>
+        {duringVisit ? 'In-visit notes' : 'Visit debrief'}
+      </Text>
       <Text style={styles.lede}>
-        Record a quick voice note after the appointment. We transcribe locally
-        (Whisper mock on simulator) and pull out discussion points, dosage
-        changes, and follow-up actions.
+        {duringVisit
+          ? 'Record while you are still with the clinician. We transcribe locally and extract discussion points and follow-ups — you must review before anything is confirmed. Educational summarizer only.'
+          : 'Record a quick voice note after the appointment. We transcribe locally (Whisper mock on simulator) and pull out discussion points, dosage changes, and follow-up actions.'}
       </Text>
 
       <View style={[styles.recorderCard, stage === 'recording' && styles.recorderActive]}>
@@ -319,7 +326,9 @@ export default function VoiceDebriefScreen() {
           </Pressable>
         ) : (
           <Pressable style={styles.recordBtn} onPress={onStartRecording}>
-            <Text style={styles.recordBtnText}>Record Visit Debrief</Text>
+            <Text style={styles.recordBtnText}>
+              {duringVisit ? 'Start in-visit recording' : 'Record Visit Debrief'}
+            </Text>
           </Pressable>
         )}
       </View>

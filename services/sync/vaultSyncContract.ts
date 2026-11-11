@@ -20,10 +20,16 @@ export interface VaultSyncEnvelope {
   createdAtISO: string;
 }
 
+export interface VaultSyncPushResult {
+  accepted: boolean;
+  reason?: string;
+  envelopeId?: string;
+}
+
 export interface VaultSyncContract {
   readonly region: CanadianSyncRegion;
-  /** Push ciphertext envelope to a future CA-resident node. */
-  pushEncrypted(envelope: VaultSyncEnvelope): Promise<{ accepted: false; reason: string }>;
+  /** Push ciphertext envelope to a CA-resident node (Montreal). */
+  pushEncrypted(envelope: VaultSyncEnvelope): Promise<VaultSyncPushResult>;
   /** Pull ciphertext only — decryption stays on-device. */
   pullEncrypted(keyId: string): Promise<VaultSyncEnvelope[]>;
 }

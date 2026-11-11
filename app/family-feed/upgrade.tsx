@@ -4,30 +4,53 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   DEMO_WALLET_PRO_ENTITLEMENT,
   PHONE_VIEWPORTS_2022,
+  WALLET_PRO_ANNUAL_PRICE_CAD,
+  WALLET_PRO_MONTHLY_PRICE_CAD,
   WALLET_PRO_PLATFORMS,
+  WALLET_PRO_TRIAL_DAYS,
+  type WalletBillingInterval,
 } from '@family-health-vault/shared';
 import {
-  enableSandboxWalletPro,
   disableSandboxWalletPro,
-  getDeviceWalletPlan,
+  enableSandboxWalletPro,
+  getDeviceBillingInterval,
   getDevicePlatforms,
+  getDeviceTrialEndsAtISO,
+  getDeviceWalletPlan,
+  startSandboxWalletTrial,
 } from '../../services/walletEntitlements';
 
 /**
- * WALLET_PRO (~$20/mo) — mobile + website + desktop. Sandbox unlock for QA.
+ * WALLET_PRO — $20/mo or $200/yr, or 14-day no-card trial. Sandbox unlock for QA.
  */
 export default function FamilyFeedUpgradeScreen() {
   const [plan, setPlan] = useState(getDeviceWalletPlan());
   const [platforms, setPlatforms] = useState(getDevicePlatforms());
+  const [interval, setInterval] = useState<WalletBillingInterval>(
+    getDeviceBillingInterval(),
+  );
+  const [trialEnds, setTrialEnds] = useState(getDeviceTrialEndsAtISO());
+
+  function refresh() {
+    setPlan(getDeviceWalletPlan());
+    setPlatforms(getDevicePlatforms());
+    setInterval(getDeviceBillingInterval());
+    setTrialEnds(getDeviceTrialEndsAtISO());
+  }
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.kicker}>Subscription</Text>
       <Text style={styles.heading}>Personal Health Wallet</Text>
-      <Text style={styles.price}>$20 / month</Text>
+      <Text style={styles.price}>
+        ${WALLET_PRO_MONTHLY_PRICE_CAD} / month · ${WALLET_PRO_ANNUAL_PRICE_CAD}{' '}
+        / year
+      </Text>
       <Text style={styles.lede}>
         One plan unlocks the full Family Health Vault on phone, website, and
-        desktop app. Freemium stays limited to a non-clinical facility timeline.
+        desktop. Start a {WALLET_PRO_TRIAL_DAYS}-day trial with no credit card
+        (sandbox — Stripe not wired). Freemium stays limited to a non-clinical
+        facility timeline.
       </Text>
 
       <Text style={styles.section}>Included platforms</Text>
@@ -44,33 +67,56 @@ export default function FamilyFeedUpgradeScreen() {
         {PHONE_VIEWPORTS_2022.iphoneStandard.label}
       </Text>
       <Text style={styles.bullet}>
-        · {PHONE_VIEWPORTS_2022.iphoneMax.width}×
-        {PHONE_VIEWPORTS_2022.iphoneMax.height}{' '}
-        {PHONE_VIEWPORTS_2022.iphoneMax.label}
+        · Add ?phoneFrame=1 on wide desktop web to force the QA chrome
       </Text>
 
       <Text style={styles.meta}>
-        Current: {plan} · [{platforms.join(', ')}]
+        Current: {plan}
+        {interval ? ` · ${interval}` : ''}
+        {trialEnds ? ` · trial ends ${trialEnds.slice(0, 10)}` : ''} · [
+        {platforms.join(', ')}]
       </Text>
 
       <Pressable
         style={styles.cta}
         onPress={() => {
-          enableSandboxWalletPro();
-          setPlan(getDeviceWalletPlan());
-          setPlatforms(getDevicePlatforms());
+          startSandboxWalletTrial();
+          refresh();
         }}
       >
         <Text style={styles.ctaText}>
-          Enable sandbox {DEMO_WALLET_PRO_ENTITLEMENT.plan} (no Stripe)
+          Start {WALLET_PRO_TRIAL_DAYS}-day trial (no card)
+        </Text>
+      </Pressable>
+      <Pressable
+        style={styles.cta}
+        onPress={() => {
+          enableSandboxWalletPro('monthly');
+          refresh();
+        }}
+      >
+        <Text style={styles.ctaText}>
+          Enable {DEMO_WALLET_PRO_ENTITLEMENT.plan} monthly ($
+          {WALLET_PRO_MONTHLY_PRICE_CAD})
+        </Text>
+      </Pressable>
+      <Pressable
+        style={styles.cta}
+        onPress={() => {
+          enableSandboxWalletPro('annual');
+          refresh();
+        }}
+      >
+        <Text style={styles.ctaText}>
+          Enable {DEMO_WALLET_PRO_ENTITLEMENT.plan} annual ($
+          {WALLET_PRO_ANNUAL_PRICE_CAD})
         </Text>
       </Pressable>
       <Pressable
         style={styles.secondaryCta}
         onPress={() => {
           disableSandboxWalletPro();
-          setPlan(getDeviceWalletPlan());
-          setPlatforms(getDevicePlatforms());
+          refresh();
         }}
       >
         <Text style={styles.secondaryCtaText}>Disable PRO (back to FREE_FEED)</Text>
@@ -107,7 +153,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   heading: { fontSize: 26, fontWeight: '700', color: '#0f3d3e' },
-  price: { fontSize: 22, fontWeight: '700', color: '#0f3d3e' },
+  price: { fontSize: 20, fontWeight: '700', color: '#0f3d3e' },
   lede: { fontSize: 15, color: '#355556', lineHeight: 22 },
   section: {
     marginTop: 8,
@@ -122,7 +168,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0f3d3e',
     borderRadius: 12,
     padding: 14,
-    marginTop: 8,
+    marginTop: 4,
   },
   ctaText: { color: '#fff', fontWeight: '700', textAlign: 'center' },
   secondaryCta: {

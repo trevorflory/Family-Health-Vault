@@ -44,6 +44,22 @@ const DEFAULT_HOST = 'http://localhost:11434';
 const DEFAULT_ANDROID = 'http://10.0.2.2:11434';
 const DEFAULT_MODEL: LocalLLMModel = 'llama3.2:3b';
 
+const LOCAL_HOST_RE =
+  /^(https?:\/\/)?(localhost|127\.0\.0\.1|10\.0\.2\.2)(:\d+)?\/?$/i;
+
+/**
+ * Privacy guard: vault context may only be sent to loopback / emulator-host Ollama.
+ * Hosted model APIs are refused so PHI never reaches a remote LLM vendor.
+ */
+export function assertLocalOnlyLlmHost(baseUrl: string): void {
+  const trimmed = baseUrl.trim().replace(/\/$/, '');
+  if (!LOCAL_HOST_RE.test(trimmed)) {
+    throw new Error(
+      `Local LLM host refused — only localhost / 127.0.0.1 / 10.0.2.2 allowed (got ${baseUrl})`,
+    );
+  }
+}
+
 export function resolveOllamaBaseUrl(config: LocalAIClientConfig = {}): string {
   if (config.useAndroidEmulatorHost) {
     return config.androidEmulatorUrl ?? DEFAULT_ANDROID;
@@ -125,6 +141,18 @@ export async function queryLocalLLM(
 
   if (!prompt?.trim()) {
     throw new Error('queryLocalLLM requires a non-empty prompt');
+  }
+
+  try {
+    assertLocalOnlyLlmHost(baseUrl);
+  } catch (err) {
+    if (!allowFallback) throw err;
+    return {
+      text: offlineFallbackReply(prompt, context),
+      model,
+      source: 'offline-fallback',
+      baseUrl,
+    };
   }
 
   const payload = buildOllamaChatPayload({ model, prompt, context });

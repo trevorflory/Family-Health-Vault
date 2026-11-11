@@ -6,6 +6,8 @@ export const ConsentKindSchema = z.enum([
   'PORTAL_IMPORT',
   'TELEMETRY',
   'CARE_HOME_SYNC',
+  /** Local morning/Sunday digest push — no PHI leaves the device. */
+  'DIGEST_NOTIFICATIONS',
 ]);
 
 export type ConsentKind = z.infer<typeof ConsentKindSchema>;

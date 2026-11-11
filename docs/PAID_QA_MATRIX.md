@@ -86,6 +86,13 @@ If a link fails with connection refused, restart `npm run web` — the port must
 
 ## Explicitly deferred
 
-- Real Postgres / Montreal / AWS
-- Stripe
+- Real Postgres / Montreal cloud storage (in-process E2EE driver exists for dogfood)
+- Stripe (sandbox trial / monthly / annual toggles on upgrade screen)
 - Live PointClickCare marketplace OAuth
+- **HealthQ** (urgent/emergent availability) — standalone product, not this vault
+- Nurse med-pass / staff charting / FIDO2 facility tooling
+
+## Multi-device web
+
+- Wide desktop web uses full-width layout (no phone chrome). Force QA frame with `?phoneFrame=1`.
+- Phone and laptop still do not share one vault until Montreal ciphertext sync is wired to real storage; local driver accepts envelopes only.

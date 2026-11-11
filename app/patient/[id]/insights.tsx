@@ -95,10 +95,34 @@ export default function InsightsScreen() {
             <Text style={styles.cardTitle}>
               {s.displayName}
               {s.loinc ? ` · LOINC ${s.loinc}` : ''}
+              {s.latestFlag === 'OUT_OF_RANGE' ? ' · outside printed/typical band' : ''}
             </Text>
+            {s.typicalRef ? (
+              <Text style={styles.ref}>
+                Typical adult band (educational): {s.typicalRef.label}{' '}
+                {s.typicalRef.units}
+              </Text>
+            ) : null}
             {s.points.map((p) => (
-              <Text key={`${p.eventId}-${p.observedAt}`} style={styles.point}>
-                {p.value} {p.units} · {p.observedAt.slice(0, 10)} · {p.sourceType}
+              <Text
+                key={`${p.eventId}-${p.observedAt}`}
+                style={[
+                  styles.point,
+                  p.flag === 'OUT_OF_RANGE' && styles.pointOut,
+                ]}
+              >
+                {p.value} {p.units}
+                {p.direction === 'up'
+                  ? ' ↑'
+                  : p.direction === 'down'
+                    ? ' ↓'
+                    : p.direction === 'flat'
+                      ? ' →'
+                      : ''}
+                {' · '}
+                {p.observedAt.slice(0, 10)} · {p.sourceType}
+                {p.referenceRange ? ` · lab range ${p.referenceRange}` : ''}
+                {p.flag === 'OUT_OF_RANGE' ? ' · flagged' : ''}
               </Text>
             ))}
           </View>
@@ -154,7 +178,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   cardTitle: { fontSize: 16, fontWeight: '700', color: '#0f3d3e' },
+  ref: { fontSize: 12, color: '#5a7374', marginBottom: 4 },
   point: { fontSize: 14, color: '#355556' },
+  pointOut: { color: '#8a4b12', fontWeight: '600' },
   cta: {
     backgroundColor: '#0f3d3e',
     paddingVertical: 14,

@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,11 @@ import { DEMO_CAREGIVER_ID } from '../../data/caregiverHousehold';
 import { listAgendaItemsDone, setAgendaItemDone } from '../../db/agendaMarks';
 import { setMedDoseGiven } from '../../db/medDoses';
 import { compileCareImpactSummary } from '../../services/careImpact';
+import {
+  disableDigestNotifications,
+  enableDigestNotifications,
+  hasDigestNotificationConsent,
+} from '../../services/digestNotificationConsent';
 import {
   compileDailyDigest,
   createLiveDigestLoaders,
@@ -41,6 +47,10 @@ export default function DailyDigestScreen() {
   const [agendaDone, setAgendaDone] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [digestAlertsOn, setDigestAlertsOn] = useState(
+    hasDigestNotificationConsent(),
+  );
+  const [alertBusy, setAlertBusy] = useState(false);
 
   const refreshQuiet = useCallback(async () => {
     const dateKey = localDateKey();
@@ -68,9 +78,37 @@ export default function DailyDigestScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      setDigestAlertsOn(hasDigestNotificationConsent());
       void load();
     }, [load]),
   );
+
+  async function toggleDigestAlerts() {
+    if (Platform.OS === 'web') {
+      Alert.alert(
+        'Phone alerts only',
+        'Morning and Sunday digests schedule on the phone. Open this screen in Expo Go or a native build to opt in.',
+      );
+      return;
+    }
+    setAlertBusy(true);
+    try {
+      if (digestAlertsOn) {
+        await disableDigestNotifications();
+        setDigestAlertsOn(false);
+      } else {
+        await enableDigestNotifications(caregiverId);
+        setDigestAlertsOn(true);
+      }
+    } catch (err) {
+      Alert.alert(
+        'Could not update alerts',
+        err instanceof Error ? err.message : 'Check notification permissions',
+      );
+    } finally {
+      setAlertBusy(false);
+    }
+  }
 
   async function toggleMed(
     patientId: string,
@@ -157,6 +195,24 @@ export default function DailyDigestScreen() {
       <Text style={styles.kicker}>Same checklists as each care hub</Text>
       <Text style={styles.heading}>Today</Text>
       <Text style={styles.lede}>{digest.headline}</Text>
+
+      <Pressable
+        style={[styles.linkBtn, alertBusy && styles.linkBtnDisabled]}
+        disabled={alertBusy}
+        onPress={() => void toggleDigestAlerts()}
+        accessibilityRole="button"
+        accessibilityLabel={
+          digestAlertsOn
+            ? 'Turn off morning and Sunday digest alerts'
+            : 'Enable morning and Sunday digest alerts'
+        }
+      >
+        <Text style={styles.linkBtnText}>
+          {digestAlertsOn
+            ? 'Digest alerts on · tap to turn off'
+            : 'Enable 07:00 + Sunday digest alerts'}
+        </Text>
+      </Pressable>
 
       {impact && impact.counts.length > 0 ? (
         <View style={styles.card}>
@@ -249,5 +305,6 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: { color: '#f4f7f5', fontWeight: '700' },
   linkBtn: { paddingVertical: 2 },
+  linkBtnDisabled: { opacity: 0.5 },
   linkBtnText: { color: '#1d5c5e', fontWeight: '600' },
 });

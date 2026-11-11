@@ -1,20 +1,48 @@
 /**
- * Persist sandbox WALLET_PRO across web reloads (sessionStorage).
- * Native keeps in-memory for the process lifetime.
+ * Persist sandbox WALLET_PRO / TRIAL across process (native memory).
  */
 
-import type { WalletPlan } from '@family-health-vault/shared';
+import type {
+  WalletBillingInterval,
+  WalletPlan,
+} from '@family-health-vault/shared';
 
-let plan: WalletPlan = 'FREE_FEED';
+export interface WalletPlanState {
+  plan: WalletPlan;
+  billingInterval: WalletBillingInterval;
+  trialEndsAtISO: string | null;
+}
+
+let state: WalletPlanState = {
+  plan: 'FREE_FEED',
+  billingInterval: 'monthly',
+  trialEndsAtISO: null,
+};
 
 export function loadWalletPlan(): WalletPlan {
-  return plan;
+  return state.plan;
+}
+
+export function loadWalletPlanState(): WalletPlanState {
+  return { ...state };
 }
 
 export function saveWalletPlan(next: WalletPlan): void {
-  plan = next;
+  state = {
+    ...state,
+    plan: next,
+    trialEndsAtISO: next === 'TRIAL' ? state.trialEndsAtISO : null,
+  };
+}
+
+export function saveWalletPlanState(next: WalletPlanState): void {
+  state = { ...next };
 }
 
 export function __resetWalletPlanStoreForTests(): void {
-  plan = 'FREE_FEED';
+  state = {
+    plan: 'FREE_FEED',
+    billingInterval: 'monthly',
+    trialEndsAtISO: null,
+  };
 }

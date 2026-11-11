@@ -470,6 +470,28 @@ export default function PatientScreen() {
           </Text>
         </Pressable>
       </Link>
+      <Link href={`/patient/${id}/familyTree`} asChild>
+        <Pressable style={styles.row}>
+          <Text style={styles.rowTitle}>Family health tree</Text>
+          <Text style={styles.rowMeta}>
+            Relative conditions · visit-prep talking points
+          </Text>
+        </Pressable>
+      </Link>
+      <Link href={`/patient/${id}/voiceDebrief?mode=during` as never} asChild>
+        <Pressable style={styles.row}>
+          <Text style={styles.rowTitle}>In-visit voice capture</Text>
+          <Text style={styles.rowMeta}>
+            Record during the appointment · review before confirm
+          </Text>
+        </Pressable>
+      </Link>
+      <Link href={`/patient/${id}/voiceDebrief`} asChild>
+        <Pressable style={styles.row}>
+          <Text style={styles.rowTitle}>Post-visit voice debrief</Text>
+          <Text style={styles.rowMeta}>Action items after you leave the clinic</Text>
+        </Pressable>
+      </Link>
 
       <Link href="/" asChild>
         <Pressable style={styles.homeLink}>

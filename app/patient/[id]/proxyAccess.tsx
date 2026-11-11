@@ -16,6 +16,10 @@ import {
   DEMO_SIBLING_NAME,
 } from '../../../data/proxyGrants';
 import { getPatientVaultProfile } from '../../../data/patientVault';
+import {
+  issueCaregiverUploadLink,
+  uploadLinkPath,
+} from '../../../services/caregiverUploadLink';
 import { issueDelegateGrant } from '../../../services/delegateAccess';
 import {
   checkPermission,
@@ -181,6 +185,33 @@ export default function ProxyAccessScreen() {
     }
   }
 
+  function onIssueUploadLink() {
+    if (!patientId) return;
+    try {
+      const grant = issueCaregiverUploadLink({
+        patientId,
+        issuedByCaregiverId: DEMO_CAREGIVER_ID,
+        label: 'Lab drop (demo)',
+      });
+      Alert.alert(
+        'Upload link issued',
+        `Anyone with the link can paste a lab/PDF text for caregiver review only (expires ${grant.expiresAtISO.slice(0, 10)}).`,
+        [
+          {
+            text: 'Open drop page',
+            onPress: () => router.push(uploadLinkPath(grant.tokenId) as never),
+          },
+          { text: 'OK' },
+        ],
+      );
+    } catch (err) {
+      Alert.alert(
+        'Could not issue upload link',
+        err instanceof Error ? err.message : 'Unknown error',
+      );
+    }
+  }
+
   if (busy && grants.length === 0) {
     return (
       <View style={styles.centered}>
@@ -249,6 +280,11 @@ export default function ProxyAccessScreen() {
         </Pressable>
         <Pressable style={styles.secondaryBtn} onPress={onIssueAideLink}>
           <Text style={styles.secondaryBtnText}>Issue aide Shift Handover link</Text>
+        </Pressable>
+        <Pressable style={styles.secondaryBtn} onPress={onIssueUploadLink}>
+          <Text style={styles.secondaryBtnText}>
+            Issue lab drop link (no app install)
+          </Text>
         </Pressable>
         <Link href={`/patient/${patientId}/emergencyPass`} asChild>
           <Pressable style={styles.emergencyBtn}>

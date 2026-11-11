@@ -20,8 +20,12 @@ const LINKS: QaLink[] = [
   { href: '/sandbox/aiTest', label: 'Local LLM sandbox' },
   { href: '/family', label: 'My Family roster' },
   { href: '/family-feed', label: 'Family feed (LTC)', note: 'redirects to demo resident' },
-  { href: '/family-feed/upgrade', label: 'WALLET_PRO upgrade / toggle' },
-  { href: '/digest/daily', label: 'Daily digest' },
+  {
+    href: '/family-feed/upgrade',
+    label: 'WALLET_PRO upgrade / trial',
+    note: '14-day · monthly · annual',
+  },
+  { href: '/digest/daily', label: 'Daily digest', note: 'Enable 07:00 alerts' },
   { href: '/digest/weekly', label: 'Weekly digest' },
   { href: `/patient/${DAD}`, label: 'Dad care hub', note: DAD },
   { href: `/patient/${DAD}/profile`, label: 'Dad · Profile (local)' },
@@ -32,9 +36,19 @@ const LINKS: QaLink[] = [
   { href: `/patient/${DAD}/foiWizard`, label: 'Dad · FOI (paywalled if FREE)' },
   { href: `/patient/${DAD}/sbarExport`, label: 'Dad · SBAR (paywalled if FREE)' },
   { href: `/patient/${DAD}/call811Prep`, label: 'Dad · Symptom Checker / 811' },
-  { href: `/patient/${DAD}/insights`, label: 'Dad · Insights' },
+  { href: `/patient/${DAD}/insights`, label: 'Dad · Insights', note: 'Trend flags' },
+  { href: `/patient/${DAD}/familyTree`, label: 'Dad · Family health tree' },
+  {
+    href: `/patient/${DAD}/voiceDebrief?mode=during` as Href,
+    label: 'Dad · In-visit voice capture',
+  },
+  { href: `/patient/${DAD}/voiceDebrief`, label: 'Dad · Post-visit debrief' },
   { href: `/patient/${DAD}/portalSync`, label: 'Dad · Portal sync' },
-  { href: `/patient/${DAD}/proxyAccess`, label: 'Dad · Proxy access' },
+  {
+    href: `/patient/${DAD}/proxyAccess`,
+    label: 'Dad · Proxy access',
+    note: 'Aide + lab drop links',
+  },
   { href: `/patient/${DAD}/emergencyPass`, label: 'Dad · Emergency Pass' },
 ];
 

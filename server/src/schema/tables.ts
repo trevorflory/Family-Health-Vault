@@ -94,7 +94,7 @@ export interface WalletEntitlementRow {
   id: string;
   family_account_id: string;
   patient_id: string;
-  plan: 'FREE_FEED' | 'WALLET_PRO';
+  plan: 'FREE_FEED' | 'WALLET_PRO' | 'TRIAL';
   platforms: string[];
   status: 'ACTIVE' | 'CANCELED' | 'PAST_DUE';
 }
