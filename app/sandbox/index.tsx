@@ -39,6 +39,7 @@ import {
   runWeeklyDigestSandbox,
   runPccLtcVaultBridgeSandbox,
   runLocalFullTestPathSandbox,
+  runCompetitiveRoadmapDogfood,
   type DigestSandboxResult,
   type EmergencyPassSandboxResult,
   type OcrLabSandboxResult,
@@ -55,6 +56,7 @@ import {
   type WeeklyDigestSandboxResult,
   type PccLtcVaultBridgeSandboxResult,
   type LocalFullTestPathResult,
+  type CompetitiveRoadmapDogfoodResult,
 } from '../../utils/sandboxFlows';
 
 type BusyKey =
@@ -79,6 +81,7 @@ type BusyKey =
   | 'dogfood'
   | 'pccLtc'
   | 'localFull'
+  | 'competitive'
   | null;
 
 export default function SandboxHomeScreen() {
@@ -126,6 +129,8 @@ export default function SandboxHomeScreen() {
     useState<PccLtcVaultBridgeSandboxResult | null>(null);
   const [localFullResult, setLocalFullResult] =
     useState<LocalFullTestPathResult | null>(null);
+  const [competitiveResult, setCompetitiveResult] =
+    useState<CompetitiveRoadmapDogfoodResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function withBusy<T>(
@@ -367,6 +372,61 @@ export default function SandboxHomeScreen() {
           <Link href={`/patient/${localFullResult.patientId}`} asChild>
             <Pressable>
               <Text style={styles.link}>Open Dad editors →</Text>
+            </Pressable>
+          </Link>
+        </View>
+      ) : null}
+
+      <ActionCard
+        title="0d. Competitive roadmap dogfood"
+        subtitle="Trial · family tree · upload link · Montreal cipher smoke · Insights · SBAR"
+        busy={busy === 'competitive'}
+        disabled={busy !== null}
+        onPress={async () => {
+          const result = await withBusy('competitive', () =>
+            runCompetitiveRoadmapDogfood(),
+          );
+          if (result) setCompetitiveResult(result);
+        }}
+      />
+      {competitiveResult ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Competitive dogfood</Text>
+          <Text style={styles.meta}>
+            {competitiveResult.patientId} · {competitiveResult.walletPlan}
+            {competitiveResult.trialEndsAtISO
+              ? ` · trial→${competitiveResult.trialEndsAtISO.slice(0, 10)}`
+              : ''}{' '}
+            · tree {competitiveResult.familyTreeMembers} · cues{' '}
+            {competitiveResult.visitPrepCues} · sync{' '}
+            {competitiveResult.syncAccepted ? 'ok' : 'fail'} · trends{' '}
+            {competitiveResult.insightsSeries}
+          </Text>
+          <Text style={styles.meta}>
+            Upload drop: {competitiveResult.uploadLinkPath}
+          </Text>
+          <Text style={styles.meta}>
+            Digest alerts consent:{' '}
+            {competitiveResult.digestAlertsConsented
+              ? 'on (arm on phone Daily digest)'
+              : 'off'}
+          </Text>
+          <Link href={competitiveResult.uploadLinkPath as never} asChild>
+            <Pressable>
+              <Text style={styles.link}>Open upload drop page →</Text>
+            </Pressable>
+          </Link>
+          <Link
+            href={`/patient/${competitiveResult.patientId}/familyTree`}
+            asChild
+          >
+            <Pressable>
+              <Text style={styles.link}>Open family tree →</Text>
+            </Pressable>
+          </Link>
+          <Link href="/family-feed/upgrade" asChild>
+            <Pressable>
+              <Text style={styles.link}>Open trial / upgrade →</Text>
             </Pressable>
           </Link>
         </View>

@@ -10,8 +10,17 @@ const DAD = 'pt-7801';
 type QaLink = { href: Href; label: string; note?: string };
 
 const LINKS: QaLink[] = [
-  { href: '/', label: 'Home' },
-  { href: '/sandbox', label: 'QA Sandbox', note: '0c full path · seed · PCC' },
+  { href: '/(household)/today', label: 'Household · Today', note: 'All scope' },
+  { href: '/(household)/visit', label: 'Household · Visit' },
+  { href: '/(household)/history', label: 'Household · History' },
+  { href: '/(household)/share', label: 'Household · Share' },
+  { href: '/(household)/emergency', label: 'Household · Emergency' },
+  { href: '/', label: 'Home (redirects to Today)' },
+  {
+    href: '/sandbox',
+    label: 'QA Sandbox',
+    note: '0c full path · 0d competitive dogfood · seed · PCC',
+  },
   {
     href: '/sandbox/ehrSimulator',
     label: 'EHR ingest simulator',

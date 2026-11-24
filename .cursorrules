@@ -13,6 +13,11 @@
 - `types/` — shared domain types (no React imports)
 - `services/` — side-effectful and pure domain services
 - `data/` — static templates (health authorities, legal copy, patient vault)
+- `theme/tokens.ts` — shared brand/canvas/type tokens (household shell + digests)
+- `app/(household)/` — sandwich shell tabs: Today · Visit · History · Share · Emergency (sticky All|person scope)
+- `services/householdScope.ts` + `hooks/useHouseholdScope.ts` — sticky person scope store
+- `services/householdPriority.ts` — All-scope ranked Today list from daily digest
+- `components/ui/` — HouseholdChrome, PersonScopeChips, Screen, ListRow
 - `app/patient/[id]/foiWizard.tsx` — FOI wizard UI
 - `app/patient/[id]/foiStatus.tsx` — vault-backed FOI request status list
 - `app/patient/[id]/call811Prep.tsx` — 811 caregiver script prep UI

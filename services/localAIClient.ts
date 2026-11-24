@@ -44,20 +44,46 @@ const DEFAULT_HOST = 'http://localhost:11434';
 const DEFAULT_ANDROID = 'http://10.0.2.2:11434';
 const DEFAULT_MODEL: LocalLLMModel = 'llama3.2:3b';
 
-const LOCAL_HOST_RE =
+const LOOPBACK_HOST_RE =
   /^(https?:\/\/)?(localhost|127\.0\.0\.1|10\.0\.2\.2)(:\d+)?\/?$/i;
 
 /**
- * Privacy guard: vault context may only be sent to loopback / emulator-host Ollama.
- * Hosted model APIs are refused so PHI never reaches a remote LLM vendor.
+ * RFC1918 / link-local hosts for home-LAN dogfood (mini PC Ollama), not public cloud.
+ * Examples: 192.168.x.x, 10.x.x.x, 172.16–31.x.x
+ */
+export function isPrivateLanLlmHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase();
+  if (host === 'localhost') return true;
+  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  if (a === 10) return true;
+  if (a === 127) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  return false;
+}
+
+/**
+ * Privacy guard: vault context may only go to loopback, emulator host, or private LAN.
+ * Public hosted model APIs are refused so PHI never reaches a remote LLM vendor.
  */
 export function assertLocalOnlyLlmHost(baseUrl: string): void {
   const trimmed = baseUrl.trim().replace(/\/$/, '');
-  if (!LOCAL_HOST_RE.test(trimmed)) {
-    throw new Error(
-      `Local LLM host refused — only localhost / 127.0.0.1 / 10.0.2.2 allowed (got ${baseUrl})`,
-    );
+  if (LOOPBACK_HOST_RE.test(trimmed)) return;
+  try {
+    const withScheme = /^https?:\/\//i.test(trimmed)
+      ? trimmed
+      : `http://${trimmed}`;
+    const { hostname } = new URL(withScheme);
+    if (isPrivateLanLlmHost(hostname)) return;
+  } catch {
+    /* fall through */
   }
+  throw new Error(
+    `Local LLM host refused — only localhost / 127.0.0.1 / 10.0.2.2 / private LAN allowed (got ${baseUrl})`,
+  );
 }
 
 export function resolveOllamaBaseUrl(config: LocalAIClientConfig = {}): string {

@@ -26,6 +26,7 @@ import {
 } from '../../services/digestEngine';
 import type { CareImpactSummary } from '../../types/careObservation';
 import type { DailyDigestPayload } from '../../types/digest';
+import { colors, radius } from '../../theme/tokens';
 
 function localDateKey(d: Date = new Date()): string {
   const y = d.getFullYear();
@@ -172,7 +173,7 @@ export default function DailyDigestScreen() {
   if (busy) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color="#0f3d3e" />
+        <ActivityIndicator color={colors.brand} />
         <Text style={styles.meta}>Compiling morning status…</Text>
       </View>
     );
@@ -263,48 +264,48 @@ const styles = StyleSheet.create({
   kicker: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#5a7374',
+    color: colors.inkMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  heading: { fontSize: 24, fontWeight: '700', color: '#0f3d3e' },
-  lede: { fontSize: 15, color: '#355556', lineHeight: 21 },
-  meta: { fontSize: 13, color: '#5a7374' },
-  line: { fontSize: 15, color: '#143536', lineHeight: 21 },
+  heading: { fontSize: 24, fontWeight: '700', color: colors.ink },
+  lede: { fontSize: 15, color: colors.inkSecondary, lineHeight: 21 },
+  meta: { fontSize: 13, color: colors.inkMuted },
+  line: { fontSize: 15, color: colors.ink, lineHeight: 21 },
   summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   summaryChip: {
-    backgroundColor: '#e7f1f1',
-    color: '#0f3d3e',
+    backgroundColor: colors.brandSoft,
+    color: colors.ink,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: radius.sm,
     fontWeight: '600',
     overflow: 'hidden',
   },
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
     paddingVertical: 12,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: '#d5e2e2',
+    borderColor: colors.border,
     gap: 4,
   },
   sectionLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#5a7374',
+    color: colors.inkMuted,
     textTransform: 'uppercase',
     marginBottom: 4,
   },
   primaryBtn: {
-    backgroundColor: '#0f3d3e',
-    borderRadius: 10,
+    backgroundColor: colors.brand,
+    borderRadius: radius.md,
     paddingVertical: 12,
     paddingHorizontal: 18,
   },
-  primaryBtnText: { color: '#f4f7f5', fontWeight: '700' },
+  primaryBtnText: { color: colors.onBrand, fontWeight: '700' },
   linkBtn: { paddingVertical: 2 },
   linkBtnDisabled: { opacity: 0.5 },
-  linkBtnText: { color: '#1d5c5e', fontWeight: '600' },
+  linkBtnText: { color: colors.brandMuted, fontWeight: '600' },
 });

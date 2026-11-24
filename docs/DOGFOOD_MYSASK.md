@@ -31,7 +31,7 @@ This is the intended personal QA path: import **your** labs / visit history via 
 
 Local-only PHI. Do not paste PHN/HIN into chat or commits.
 
-1. **Visit Identity** — My Health → Profile: legal name, DOB, health card (masked in UI), address, phone, email, province.
+1. **Visit Identity** — My Health → Profile (`/patient/pt-self-01/profile`): type a DOB or use the calendar, pick sex, confirm age fills in, turn on interpreter and pick a language. Health card stays masked. Save, then check the Home tile age.
 2. **FOI wizard** — Care hub → FOI Record Request: confirm patient header shows Visit Identity name + masked PHN; jurisdiction defaults from health-card province; applicant contact prefilled from identity.
 3. **Authority proof** — Step 3: attach drivers license / POA PDF via document picker; generate DRAFT PDF; save to device / share sheet.
 4. **FOI status** — open FOI Status; draft appears with DISPATCHED only after explicit dispatch.
@@ -53,6 +53,16 @@ Local-only PHI. Do not paste PHN/HIN into chat or commits.
 4. Confirm events in **MedicalEvents inbox**; edit prescriptions for family members.
 5. Try **Ask my vault** and Symptom Checker (self = personal prep packet; others = 811 cue sheet).
 6. Optional: **Share the story once** for SBAR + intro + My Story excerpt.
+7. **Share with clinic** — Home → Share with clinic (`/clinicShare`): pick a person, type or paste an email (web) or scan a QR (phone), leave SBAR checked, add meds / surgeries / allergies / My Story if you want, then send. Web opens a share sheet or mail link and puts the address in the message. Educational notice stays on the screen.
+
+## Competitive roadmap dogfood (fixtures first)
+
+Before (or after) personal MySask import, exercise the shipping differentiators with **sandbox Dad** — no PHI required:
+
+1. `npm run web` (or `web:lan` + `vault:lan` for multi-device).
+2. Sandbox → **0d. Competitive roadmap dogfood** — arms trial, family tree, upload link, Montreal cipher smoke, Insights, SBAR.
+3. Follow the checklist in `docs/PAID_QA_MATRIX.md` §E (trial, tree, upload drop, in-visit voice, digest alerts on phone).
+4. Ollama for Ask my vault: `localhost:11434` on this machine, or `EXPO_PUBLIC_OLLAMA_URL=http://<mini-lan-ip>:11434` on the same private Wi‑Fi. Public cloud model URLs are refused.
 
 ## Related
 

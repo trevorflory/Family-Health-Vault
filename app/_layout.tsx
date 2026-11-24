@@ -16,6 +16,7 @@ import {
   type VaultSyncDebugSummary,
 } from '../services/vaultPackDebug';
 import { pullVaultPackFromHost } from '../services/vaultPack';
+import { colors } from '../theme/tokens';
 
 /** iPhone 14 / 15 logical size — QA phone frame only (not product chrome). */
 const PHONE_WIDTH = 390;
@@ -109,13 +110,17 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: '#0f3d3e' },
-          headerTintColor: '#f4f7f5',
+          headerStyle: { backgroundColor: colors.brand },
+          headerTintColor: colors.onBrand,
           headerTitleStyle: { fontWeight: '700', fontSize: 20 },
-          contentStyle: { backgroundColor: '#f4f7f5' },
+          contentStyle: { backgroundColor: colors.canvas },
         }}
       >
         <Stack.Screen name="index" options={{ title: 'Family Health Vault' }} />
+        <Stack.Screen
+          name="(household)"
+          options={{ headerShown: false, title: 'Household' }}
+        />
         <Stack.Screen name="clinicShare" options={{ title: 'Share with clinic' }} />
         <Stack.Screen name="family/index" options={{ title: 'My Family' }} />
         <Stack.Screen
@@ -316,6 +321,6 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 26,
     overflow: 'hidden',
-    backgroundColor: '#f4f7f5',
+    backgroundColor: colors.canvas,
   },
 });

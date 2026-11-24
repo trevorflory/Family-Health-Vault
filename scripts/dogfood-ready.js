@@ -64,9 +64,18 @@ async function main() {
   }
 
   console.log('[dogfood-ready] Checklist: docs/DOGFOOD_MYSASK.md');
+  console.log('[dogfood-ready] Competitive QA: docs/PAID_QA_MATRIX.md §E');
   console.log(
     '[dogfood-ready] Optional visit-goals pack export: EXPO_PUBLIC_VAULT_PACK_VISIT_GOALS=1',
   );
+  if (ui.ok) {
+    console.log('[dogfood-ready] Competitive quick links (local):');
+    console.log(`  Sandbox   ${uiLocal}/sandbox`);
+    console.log(`  Upgrade   ${uiLocal}/family-feed/upgrade`);
+    console.log(`  Tree      ${uiLocal}/patient/pt-7801/familyTree`);
+    console.log(`  Insights  ${uiLocal}/patient/pt-7801/insights`);
+    console.log(`  Digest    ${uiLocal}/digest/daily`);
+  }
 
   if (!ui.ok || !vault.ok) {
     process.exitCode = 1;
