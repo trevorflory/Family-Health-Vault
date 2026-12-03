@@ -176,4 +176,4 @@ See `PRD.md` and `.cursorrules` for product rules.
 | `expo-sqlite` / WASM errors on web | Ensure you are on current `main` (web stubs under `db/*.web.ts`). |
 | Only Agent Store docs visible | That sync is notes/media — clone the git repo for `app/`, `services/`, etc. |
 
-**Note:** Older Cursor Origin clones (`tflo/family-health-vault`) are obsolete for product work — use GitHub `main`.
+**Note:** Older Cursor Origin clones (`tflo/family-health-vault`) are obsolete for product work — use GitHub `main`. See [`docs/ORIGIN_RECONCILE.md`](docs/ORIGIN_RECONCILE.md) for the Origin↔GitHub inventory (archive branches, legacy `sbarNote` → current SBAR stack, and Devin instructions). Origin remotes can be ignored after that reconcile.
