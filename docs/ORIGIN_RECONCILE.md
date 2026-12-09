@@ -79,3 +79,16 @@ would thrash the tree.
    as **read-only archaeology** if you need to read an old tip; do not open
    product PRs from them.
 4. Ignore Origin remotes in Cursor/Grok Build environments.
+
+## Re-verified 2026-12-09 (America/Regina)
+
+Fresh Project → GitHub sync re-checked Origin vs GitHub tips:
+
+| Ref | Tip | Result |
+| --- | --- | --- |
+| Origin `main` | `952a1f7` | Unchanged; still equals `origin-mirror/main` on GitHub |
+| GitHub `main` | `d111cf1` | Still no common ancestor with Origin; includes this reconcile note via #21 |
+| Origin-only path vs GitHub `main` | `services/sbarNote.ts` only | Unchanged (GitHub-only path count now 166) |
+| Origin feature branch tips | all five `cursor/*` mirrors above | Still present on GitHub at the same SHAs |
+
+**No new Origin-unique product content** appeared since the 2026-12-03 reconcile. No cherry-pick or history-merge is required. GitHub-native branches such as `cursor/full-app-review-a310` are unrelated to Origin archaeology — cut product work from GitHub `main`, not from those either unless you intentionally resume that GitHub-side WIP.
