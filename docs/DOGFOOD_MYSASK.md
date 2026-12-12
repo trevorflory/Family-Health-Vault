@@ -7,12 +7,17 @@ This is the intended personal QA path: import **your** labs / visit history via 
 
 ## Mini PC multi-device (home LAN)
 
-1. On the mini PC: `npm run web:lan` (UI on `:43127`) and `npm run vault:lan` (pack API on `:43128`).
-2. Phone/laptop (same Wi‑Fi): open `http://<mini-lan-ip>:43127`.
-3. Fill **Profile & visit identity** + **My Story** on one device; web clients auto-push/pull the vault pack every ~15s via `EXPO_PUBLIC_VAULT_HOST_URL` (default `http://<lan-ip>:43128`). Pack also syncs MedicalEvents, FOI rows, agenda done marks, and today’s med-dose marks.
-4. Manual pack URL: `http://<mini-lan-ip>:43128/v1/pack` (writes `dogfood/vault-pack.json`, gitignored).
+1. On the mini PC, create a host token and a TLS cert (e.g. `mkcert <mini-lan-ip> localhost 127.0.0.1` so the mini PC's own browser can sync too; keep `*.pem` out of git):
+   ```sh
+   export VAULT_HOST_TOKEN=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+   export VAULT_HOST_TLS_CERT=./<mini-lan-ip>.pem VAULT_HOST_TLS_KEY=./<mini-lan-ip>-key.pem
+   ```
+   Then `npm run web:lan` (UI on `:43127`) and `npm run vault:lan` (pack API on `https://<mini-lan-ip>:43128`). Without a cert the host serves plain HTTP on `127.0.0.1` only; that single-PC mode needs `EXPO_PUBLIC_VAULT_HOST_URL=http://127.0.0.1:43128` when starting Metro.
+2. Phone/laptop (same Wi‑Fi): trust the cert once (install the mkcert root CA, or open `https://<mini-lan-ip>:43128/health` and accept it), then pair by opening `http://<mini-lan-ip>:43127/#vaultToken=<VAULT_HOST_TOKEN>` once. The fragment never leaves the device; the token is kept in localStorage and stripped from the address bar.
+3. Fill **Profile & visit identity** + **My Story** on one device; paired web clients auto-push/pull the vault pack every ~15s via `EXPO_PUBLIC_VAULT_HOST_URL` (default `https://<lan-ip>:43128`, or `https://127.0.0.1:43128` on the mini PC itself; plain `http://` is refused except on loopback). Pack also syncs MedicalEvents, FOI rows, agenda done marks, and today’s med-dose marks.
+4. Manual pack fetch: `curl -H "Authorization: Bearer $VAULT_HOST_TOKEN" https://<mini-lan-ip>:43128/v1/pack` (writes `dogfood/vault-pack.json`, gitignored).
 5. Ask my vault: run Ollama on the mini PC; set `EXPO_PUBLIC_OLLAMA_URL=http://<mini-lan-ip>:11434` before starting Metro. Context includes Visit Identity (masked card) + My Story + MedicalEvents.
-6. Host hardening: private-LAN clients only (set `VAULT_HOST_ALLOW_PUBLIC=1` only if you must); optional `VAULT_PACK_KEY` (≥32 chars) for AES-256-GCM at rest. Never expose `:43128` to the public internet.
+6. Host hardening: `VAULT_HOST_TOKEN` (≥32 chars) is required and checked on every `/v1` request; LAN access requires TLS; private-LAN clients only (set `VAULT_HOST_ALLOW_PUBLIC=1` only if you must); optional `VAULT_PACK_KEY` (≥32 chars) for AES-256-GCM at rest. Never expose `:43128` to the public internet.
 7. Optional debug (no PHI): open with `?vaultDebug=1` — shows host / last pull ok / applied counts only.
 
 ## Vault pack contract (refactor-friendly)

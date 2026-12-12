@@ -8,10 +8,13 @@
  */
 
 const http = require('http');
+const https = require('https');
 const os = require('os');
 
 const UI_PORT = Number(process.env.EXPO_WEB_PORT || 43127);
 const VAULT_PORT = Number(process.env.VAULT_HOST_PORT || 43128);
+const VAULT_TLS = Boolean(process.env.VAULT_HOST_TLS_CERT && process.env.VAULT_HOST_TLS_KEY);
+const VAULT_SCHEME = VAULT_TLS ? 'https' : 'http';
 
 function lanIpv4s() {
   const out = [];
@@ -26,7 +29,9 @@ function lanIpv4s() {
 
 function probe(url) {
   return new Promise((resolve) => {
-    const req = http.get(url, { timeout: 2500 }, (res) => {
+    const client = url.startsWith('https:') ? https : http;
+    // Self-signed LAN certs are expected; /health carries no PHI.
+    const req = client.get(url, { timeout: 2500, rejectUnauthorized: false }, (res) => {
       res.resume();
       resolve({ ok: res.statusCode >= 200 && res.statusCode < 400, status: res.statusCode });
     });
@@ -41,7 +46,7 @@ function probe(url) {
 async function main() {
   const ips = lanIpv4s();
   const uiLocal = `http://127.0.0.1:${UI_PORT}`;
-  const vaultLocal = `http://127.0.0.1:${VAULT_PORT}/health`;
+  const vaultLocal = `${VAULT_SCHEME}://127.0.0.1:${VAULT_PORT}/health`;
 
   console.log('[dogfood-ready] Checking local services (no PHI)…');
   const ui = await probe(uiLocal);
@@ -57,7 +62,7 @@ async function main() {
     for (const ip of ips) {
       console.log(`  UI     http://${ip}:${UI_PORT}`);
       console.log(`  UI dbg http://${ip}:${UI_PORT}/?vaultDebug=1`);
-      console.log(`  Vault  http://${ip}:${VAULT_PORT}/health`);
+      if (VAULT_TLS) console.log(`  Vault  https://${ip}:${VAULT_PORT}/health`);
     }
   } else {
     console.log('[dogfood-ready] No non-internal IPv4 found — check Wi‑Fi.');

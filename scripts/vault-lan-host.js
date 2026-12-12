@@ -1,22 +1,32 @@
 #!/usr/bin/env node
 /**
  * Home-LAN vault file host for mini PC dogfood.
- * Binds to 0.0.0.0:43128 by default — do NOT expose to the public internet.
+ * Do NOT expose to the public internet.
  *
- *   node scripts/vault-lan-host.js
+ *   VAULT_HOST_TOKEN=<random >=32 chars> node scripts/vault-lan-host.js
  *   GET  /health
- *   GET  /v1/pack
- *   PUT  /v1/pack   (JSON body = VaultPackV1)
+ *   GET  /v1/pack   (Authorization: Bearer <VAULT_HOST_TOKEN>)
+ *   PUT  /v1/pack   (Authorization: Bearer <VAULT_HOST_TOKEN>; JSON body = VaultPackV1)
  *
+ * Required: VAULT_HOST_TOKEN (>=32 chars) — shared secret every client must send.
+ * TLS: VAULT_HOST_TLS_CERT + VAULT_HOST_TLS_KEY (PEM paths) → HTTPS on 0.0.0.0.
+ *      Without TLS the host serves plain HTTP on 127.0.0.1 only (same-PC browser, which
+ *      must then set EXPO_PUBLIC_VAULT_HOST_URL=http://127.0.0.1:43128).
  * Optional: VAULT_PACK_KEY (>=32 chars) → AES-256-GCM at rest on disk.
  * Optional: VAULT_HOST_ALLOW_PUBLIC=1 → skip private-IP client check (not recommended).
  */
 
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { isPrivateIp } = require('./lib/vaultLanHostUtils');
+const {
+  MIN_TOKEN_LENGTH,
+  isAuthorizedRequest,
+  isPrivateIp,
+  isValidHostToken,
+} = require('./lib/vaultLanHostUtils');
 
 const PORT = Number(process.env.VAULT_HOST_PORT || 43128);
 const DATA_DIR = path.join(__dirname, '..', 'dogfood');
@@ -25,6 +35,26 @@ const PACK_REL = 'dogfood/vault-pack.json';
 const MAX_BODY = 8 * 1024 * 1024; // 8 MiB
 const PACK_KEY = (process.env.VAULT_PACK_KEY || '').trim();
 const ALLOW_PUBLIC = process.env.VAULT_HOST_ALLOW_PUBLIC === '1';
+const HOST_TOKEN = (process.env.VAULT_HOST_TOKEN || '').trim();
+const TLS_CERT = (process.env.VAULT_HOST_TLS_CERT || '').trim();
+const TLS_KEY = (process.env.VAULT_HOST_TLS_KEY || '').trim();
+
+if (!isValidHostToken(HOST_TOKEN)) {
+  console.error(
+    `[vault-lan] VAULT_HOST_TOKEN (>=${MIN_TOKEN_LENGTH} chars) is required. ` +
+      'Generate one with: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"',
+  );
+  process.exit(1);
+}
+if (Boolean(TLS_CERT) !== Boolean(TLS_KEY)) {
+  console.error(
+    '[vault-lan] Set both VAULT_HOST_TLS_CERT and VAULT_HOST_TLS_KEY (or neither).',
+  );
+  process.exit(1);
+}
+const USE_TLS = Boolean(TLS_CERT && TLS_KEY);
+// Plain HTTP would expose PHI and the bearer token on the LAN — loopback only.
+const BIND_HOST = USE_TLS ? '0.0.0.0' : '127.0.0.1';
 
 function ensureDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -95,7 +125,7 @@ function sendJson(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   const remote = req.socket.remoteAddress || '';
   if (!ALLOW_PUBLIC && !isPrivateIp(remote)) {
     console.warn('[vault-lan] rejected non-private client');
@@ -105,7 +135,7 @@ const server = http.createServer(async (req, res) => {
 
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,PUT,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
     res.end();
@@ -119,7 +149,15 @@ const server = http.createServer(async (req, res) => {
       packRel: PACK_REL,
       encryptedAtRest: Boolean(PACK_KEY),
       privateClientsOnly: !ALLOW_PUBLIC,
+      tls: USE_TLS,
+      authRequired: true,
     });
+    return;
+  }
+  if (url.startsWith('/v1/') && !isAuthorizedRequest(req.headers.authorization, HOST_TOKEN)) {
+    console.warn('[vault-lan] rejected unauthenticated request');
+    res.setHeader('WWW-Authenticate', 'Bearer');
+    sendJson(res, 401, { ok: false, error: 'unauthorized' });
     return;
   }
   if (req.method === 'GET' && url.startsWith('/v1/pack')) {
@@ -166,13 +204,28 @@ const server = http.createServer(async (req, res) => {
   }
 
   sendJson(res, 404, { error: 'not found' });
-});
+}
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[vault-lan] http://0.0.0.0:${PORT}/health`);
+const server = USE_TLS
+  ? https.createServer(
+      { cert: fs.readFileSync(TLS_CERT), key: fs.readFileSync(TLS_KEY) },
+      handleRequest,
+    )
+  : http.createServer(handleRequest);
+
+server.listen(PORT, BIND_HOST, () => {
+  const scheme = USE_TLS ? 'https' : 'http';
+  console.log(`[vault-lan] ${scheme}://${BIND_HOST}:${PORT}/health`);
   console.log(`[vault-lan] Pack file: ${PACK_REL}`);
   console.log(
-    `[vault-lan] encryptedAtRest=${Boolean(PACK_KEY)} privateClientsOnly=${!ALLOW_PUBLIC}`,
+    `[vault-lan] tls=${USE_TLS} encryptedAtRest=${Boolean(PACK_KEY)} privateClientsOnly=${!ALLOW_PUBLIC}`,
   );
+  if (!USE_TLS) {
+    console.log(
+      '[vault-lan] No TLS cert — loopback only (app needs EXPO_PUBLIC_VAULT_HOST_URL=http://127.0.0.1:' +
+        PORT +
+        '). Set VAULT_HOST_TLS_CERT/KEY to serve other devices.',
+    );
+  }
   console.log('[vault-lan] Keep this on home Wi-Fi only — no public expose.');
 });
