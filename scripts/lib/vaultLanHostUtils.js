@@ -3,6 +3,10 @@
  * Keep in sync with scripts/vault-lan-host.js behavior.
  */
 
+const crypto = require('crypto');
+
+const MIN_TOKEN_LENGTH = 32;
+
 function normalizeIp(raw) {
   return String(raw || '')
     .replace(/^::ffff:/i, '')
@@ -21,4 +25,24 @@ function isPrivateIp(raw) {
   return false;
 }
 
-module.exports = { isPrivateIp, normalizeIp };
+function isValidHostToken(token) {
+  return typeof token === 'string' && token.length >= MIN_TOKEN_LENGTH;
+}
+
+/** Constant-time check of `Authorization: Bearer <token>` against the host token. */
+function isAuthorizedRequest(authorizationHeader, token) {
+  if (!isValidHostToken(token)) return false;
+  const match = /^Bearer\s+(.+)$/i.exec(String(authorizationHeader || '').trim());
+  if (!match) return false;
+  const given = crypto.createHash('sha256').update(match[1], 'utf8').digest();
+  const expected = crypto.createHash('sha256').update(token, 'utf8').digest();
+  return crypto.timingSafeEqual(given, expected);
+}
+
+module.exports = {
+  MIN_TOKEN_LENGTH,
+  isAuthorizedRequest,
+  isPrivateIp,
+  isValidHostToken,
+  normalizeIp,
+};
