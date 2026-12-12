@@ -16,6 +16,8 @@ export interface SBARInput {
    * (VISIT_DEBRIEF, LAB_RESULT, PRESCRIPTION) into the SBAR.
    */
   includeMedicalEvents?: boolean;
+  /** Specialty pack for documents-to-bring overlay. */
+  specialtyPackId?: string;
 }
 
 export interface SBARAppointmentContext {

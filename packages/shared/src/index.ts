@@ -16,12 +16,20 @@ export {
   featuresForPlan,
   assertWalletFeature,
   assertPlatform,
+  isPaidWalletPlan,
+  priceForInterval,
+  trialEndsAtISO,
+  isTrialActive,
   WALLET_PRO_PLATFORMS,
   PHONE_VIEWPORTS_2022,
+  WALLET_PRO_MONTHLY_PRICE_CAD,
+  WALLET_PRO_ANNUAL_PRICE_CAD,
+  WALLET_PRO_TRIAL_DAYS,
   DEMO_WALLET_PRO_ENTITLEMENT,
 } from './entitlements';
 export type {
   WalletPlan,
+  WalletBillingInterval,
   ClientPlatform,
   WalletFeature,
 } from './entitlements';

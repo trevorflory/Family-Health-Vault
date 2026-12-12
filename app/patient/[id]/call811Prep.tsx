@@ -11,26 +11,46 @@ import {
   View,
 } from 'react-native';
 import { getPatientVaultProfile } from '../../../data/patientVault';
+import { getVisitIdentity } from '../../../db/visitIdentity';
 import {
+  buildPersonalPrepPacket,
+  type PersonalPrepPacket,
+} from '../../../services/personalSymptomPrep';
+import { TRIAGE_811_REGULATORY_NOTICE } from '../../../services/samdNotices';
+import {
+  SYMPTOM_CONTEXT_CHIPS,
   SYMPTOM_GUIDE_CATEGORIES,
   composeGuidedSymptoms,
   generate811Script,
 } from '../../../services/triage811Engine';
 import type { Triage811Output } from '../../../types/triage811';
 
-type Step = 'lifeThreat' | 'category' | 'followups' | 'script' | 'emergency911';
+type Step =
+  | 'lifeThreat'
+  | 'category'
+  | 'context'
+  | 'followups'
+  | 'script'
+  | 'personalPrep'
+  | 'emergency911';
 
 /**
- * Symptom Checker — life-threatening gate first, then 811 prep path.
+ * Symptom Checker — life-threatening gate first, then 811 prep (caregiver)
+ * or personal call/visit prep packet (self).
  */
 export default function Call811PrepScreen() {
   const { id: patientId } = useLocalSearchParams<{ id: string }>();
   const profile = getPatientVaultProfile(patientId ?? '');
+  const isSelf =
+    profile?.relationshipLabel === 'self' || patientId === 'pt-self-01';
 
   const [step, setStep] = useState<Step>('lifeThreat');
   const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [contextChips, setContextChips] = useState<string[]>([]);
   const [followUps, setFollowUps] = useState<string[]>([]);
   const [output, setOutput] = useState<Triage811Output | null>(null);
+  const [personalPacket, setPersonalPacket] =
+    useState<PersonalPrepPacket | null>(null);
   const [busy, setBusy] = useState(false);
 
   const category = useMemo(
@@ -45,19 +65,40 @@ export default function Call811PrepScreen() {
     setOutput(null);
   }, []);
 
+  const toggleContext = useCallback((item: string) => {
+    setContextChips((prev) =>
+      prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item],
+    );
+    setOutput(null);
+  }, []);
+
   const subtitle = useMemo(() => {
     if (!profile) return 'Patient not found in vault';
     return `${profile.fullName} · ${profile.ageYears}y · ${profile.relationshipLabel}`;
   }, [profile]);
 
   async function onGenerate() {
-    if (!patientId || !categoryId) return;
+    if (!patientId || !categoryId || !profile) return;
     try {
       setBusy(true);
       const symptoms = composeGuidedSymptoms({
         categoryId,
         followUps,
+        extraSymptoms: contextChips,
       });
+      if (isSelf) {
+        const identity = await getVisitIdentity(patientId);
+        setPersonalPacket(
+          buildPersonalPrepPacket({
+            profile,
+            identity,
+            symptoms,
+            contextChips,
+          }),
+        );
+        setStep('personalPrep');
+        return;
+      }
       const result = await generate811Script(patientId, symptoms, {
         emergencyFlags: [],
       });
@@ -108,8 +149,8 @@ export default function Call811PrepScreen() {
       <Text style={styles.lede}>{subtitle}</Text>
       <Text style={styles.notice}>
         First we ask if something life-threatening is happening now. If not, we
-        help you prepare an 811 caregiver script from vault context. This does
-        not diagnose or decide where to go.
+        help you prepare an 811 caregiver script from vault context.{' '}
+        {TRIAGE_811_REGULATORY_NOTICE}
       </Text>
 
       {step === 'lifeThreat' ? (
@@ -188,6 +229,7 @@ export default function Call811PrepScreen() {
               onPress={() => {
                 setCategoryId(c.id);
                 setFollowUps([]);
+                setContextChips([]);
                 setOutput(null);
               }}
             >
@@ -211,6 +253,46 @@ export default function Call811PrepScreen() {
             <Pressable
               style={[styles.primaryBtnFlex, !categoryId && styles.btnDisabled]}
               disabled={!categoryId}
+              onPress={() => setStep('context')}
+            >
+              <Text style={styles.primaryBtnText}>Next</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {step === 'context' ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>2 · Timing and course</Text>
+          <Text style={styles.metaLine}>
+            Optional context for the nurse script — still not a triage score.
+          </Text>
+          {SYMPTOM_CONTEXT_CHIPS.map((item) => {
+            const checked = contextChips.includes(item);
+            return (
+              <Pressable
+                key={item}
+                onPress={() => toggleContext(item)}
+                style={styles.checkRow}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked }}
+              >
+                <View style={[styles.checkbox, checked && styles.checkboxOn]}>
+                  {checked ? <Text style={styles.checkMark}>✓</Text> : null}
+                </View>
+                <Text style={styles.checkLabel}>{item}</Text>
+              </Pressable>
+            );
+          })}
+          <View style={styles.rowBtns}>
+            <Pressable
+              style={styles.secondaryBtn}
+              onPress={() => setStep('category')}
+            >
+              <Text style={styles.secondaryBtnText}>Back</Text>
+            </Pressable>
+            <Pressable
+              style={styles.primaryBtnFlex}
               onPress={() => setStep('followups')}
             >
               <Text style={styles.primaryBtnText}>Next</Text>
@@ -221,7 +303,7 @@ export default function Call811PrepScreen() {
 
       {step === 'followups' && category ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>2 · Any of these also true?</Text>
+          <Text style={styles.cardTitle}>3 · Any of these also true?</Text>
           <Text style={styles.metaLine}>
             Optional — answers only shape the 811 script wording.
           </Text>
@@ -245,7 +327,7 @@ export default function Call811PrepScreen() {
           <View style={styles.rowBtns}>
             <Pressable
               style={styles.secondaryBtn}
-              onPress={() => setStep('category')}
+              onPress={() => setStep('context')}
             >
               <Text style={styles.secondaryBtnText}>Back</Text>
             </Pressable>
@@ -257,10 +339,89 @@ export default function Call811PrepScreen() {
               {busy ? (
                 <ActivityIndicator color="#f4f7f5" />
               ) : (
-                <Text style={styles.primaryBtnText}>Build 811 cue sheet</Text>
+                <Text style={styles.primaryBtnText}>
+                  {isSelf ? 'Build personal prep packet' : 'Build 811 cue sheet'}
+                </Text>
               )}
             </Pressable>
           </View>
+        </View>
+      ) : null}
+
+      {step === 'personalPrep' && personalPacket ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>{personalPacket.title}</Text>
+          <Text style={styles.metaLine}>{personalPacket.notice}</Text>
+          <Text style={styles.sectionLabel}>Identity</Text>
+          {personalPacket.identityLines.map((line) => (
+            <Text key={line} style={styles.checkLabel}>
+              · {line}
+            </Text>
+          ))}
+          <Text style={styles.sectionLabel}>Vault context</Text>
+          {personalPacket.contextLines.map((line) => (
+            <Text key={line} style={styles.checkLabel}>
+              · {line}
+            </Text>
+          ))}
+          <Text style={styles.sectionLabel}>Fill in for yourself</Text>
+          {personalPacket.symptomTimelinePrompt.map((line) => (
+            <Text key={line} style={styles.checkLabel}>
+              ☐ {line}
+            </Text>
+          ))}
+          <Text style={styles.sectionLabel}>Questions you may be asked</Text>
+          {personalPacket.questionsYouMayBeAsked.map((line) => (
+            <Text key={line} style={styles.checkLabel}>
+              · {line}
+            </Text>
+          ))}
+          <Text style={styles.sectionLabel}>Have ready</Text>
+          {personalPacket.whatToHaveReady.map((line) => (
+            <Text key={line} style={styles.checkLabel}>
+              · {line}
+            </Text>
+          ))}
+          {personalPacket.nextLinks.map((link) => (
+            <Link
+              key={link.hrefSuffix}
+              href={`/patient/${patientId}/${link.hrefSuffix}`}
+              asChild
+            >
+              <Pressable style={styles.secondaryBtnFull}>
+                <Text style={styles.secondaryBtnText}>{link.label}</Text>
+              </Pressable>
+            </Link>
+          ))}
+          <Pressable
+            style={styles.primaryBtn}
+            onPress={() => {
+              void (async () => {
+                if (!patientId || !categoryId) return;
+                setBusy(true);
+                try {
+                  const symptoms = composeGuidedSymptoms({
+                    categoryId,
+                    followUps,
+                    extraSymptoms: contextChips,
+                  });
+                  const result = await generate811Script(patientId, symptoms);
+                  setOutput(result);
+                  setStep('script');
+                } finally {
+                  setBusy(false);
+                }
+              })();
+            }}
+          >
+            <Text style={styles.primaryBtnText}>Also build 811 cue sheet</Text>
+          </Pressable>
+          <Pressable
+            style={styles.secondaryBtnFull}
+            onPress={() => setStep('followups')}
+          >
+            <Text style={styles.secondaryBtnText}>Back</Text>
+          </Pressable>
         </View>
       ) : null}
 

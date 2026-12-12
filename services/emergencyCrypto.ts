@@ -22,28 +22,50 @@ function bytesToBase64(bytes: Uint8Array): string {
   if (typeof btoa === 'function') {
     return btoa(binary);
   }
-  // Node / Jest fallback without relying on Buffer typings
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { Buffer: NodeBuffer } = require('buffer') as {
-    Buffer: { from: (data: string, enc: string) => { toString: (enc: string) => string } };
-  };
-  return NodeBuffer.from(binary, 'binary').toString('base64');
+  // Pure fallback (Jest / older Node) — never require('buffer') (breaks RN Metro)
+  return encodeBase64Binary(binary);
 }
 
 function base64ToBytes(value: string): Uint8Array {
-  let binary: string;
-  if (typeof atob === 'function') {
-    binary = atob(value);
-  } else {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { Buffer: NodeBuffer } = require('buffer') as {
-      Buffer: { from: (data: string, enc: string) => Uint8Array };
-    };
-    return new Uint8Array(NodeBuffer.from(value, 'base64'));
-  }
+  const binary =
+    typeof atob === 'function' ? atob(value) : decodeBase64Binary(value);
   const out = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i);
   return out;
+}
+
+const B64_ALPHABET =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function encodeBase64Binary(binary: string): string {
+  let out = '';
+  for (let i = 0; i < binary.length; i += 3) {
+    const a = binary.charCodeAt(i);
+    const b = i + 1 < binary.length ? binary.charCodeAt(i + 1) : 0;
+    const c = i + 2 < binary.length ? binary.charCodeAt(i + 2) : 0;
+    const triple = (a << 16) | (b << 8) | c;
+    out += B64_ALPHABET[(triple >> 18) & 63];
+    out += B64_ALPHABET[(triple >> 12) & 63];
+    out += i + 1 < binary.length ? B64_ALPHABET[(triple >> 6) & 63] : '=';
+    out += i + 2 < binary.length ? B64_ALPHABET[triple & 63] : '=';
+  }
+  return out;
+}
+
+function decodeBase64Binary(value: string): string {
+  const clean = value.replace(/=+$/, '');
+  let binary = '';
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = B64_ALPHABET.indexOf(clean[i]!);
+    const b = B64_ALPHABET.indexOf(clean[i + 1]!);
+    const c = B64_ALPHABET.indexOf(clean[i + 2] ?? 'A');
+    const d = B64_ALPHABET.indexOf(clean[i + 3] ?? 'A');
+    const triple = (a << 18) | (b << 12) | (c << 6) | d;
+    binary += String.fromCharCode((triple >> 16) & 255);
+    if (i + 2 < clean.length) binary += String.fromCharCode((triple >> 8) & 255);
+    if (i + 3 < clean.length) binary += String.fromCharCode(triple & 255);
+  }
+  return binary;
 }
 
 /** Demo passphrase — override with EXPO_PUBLIC_EMERGENCY_PASS_KEY in real deployments. */

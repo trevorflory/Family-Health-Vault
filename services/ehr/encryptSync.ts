@@ -41,5 +41,8 @@ export async function pushEncryptedIfConsented(
   guardSyncRegion(envelope.region);
   const stub = createVaultSyncStub(MONTREAL_REGION);
   const result = await stub.pushEncrypted(envelope);
-  return { accepted: result.accepted, reason: result.reason };
+  return {
+    accepted: result.accepted,
+    reason: result.reason ?? (result.accepted ? 'ok' : 'refused'),
+  };
 }

@@ -33,6 +33,9 @@ yarn-error.*
 # local env files
 .env*.local
 
+# private dogfood PHI dumps (MySask / family exports — never commit)
+dogfood/
+
 # typescript
 *.tsbuildinfo
 

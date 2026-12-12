@@ -55,6 +55,8 @@ export interface VisitDebriefParsed {
   discussionSummary: string;
   dosageChanges: VisitDebriefDosageChange[];
   actionItems: string[];
+  /** Optional link to vault appointment when recorded from Appointments hub. */
+  appointmentId?: string;
 }
 
 /** Care-home daily log provenance (chain-of-custody for parsed observations). */

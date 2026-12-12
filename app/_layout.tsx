@@ -1,21 +1,66 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useDigestNotificationRouting } from '../hooks/useDigestNotificationRouting';
+import {
+  getVaultSyncDebugSummary,
+  isVaultDebugEnabled,
+  type VaultSyncDebugSummary,
+} from '../services/vaultPackDebug';
+import { pullVaultPackFromHost } from '../services/vaultPack';
+import { colors } from '../theme/tokens';
 
-/** iPhone 14 / 15 logical size — used for desktop web critique. */
+/** iPhone 14 / 15 logical size — QA phone frame only (not product chrome). */
 const PHONE_WIDTH = 390;
 const PHONE_HEIGHT = 844;
+/** Full-width laptop/desktop web when viewport is at least this wide. */
+const FULL_WIDTH_BREAKPOINT = 768;
 
-function WebPhoneFrame({ children }: { children: ReactNode }) {
+function useForcePhoneFrame(): boolean {
+  return useMemo(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+    try {
+      return new URLSearchParams(window.location.search).get('phoneFrame') === '1';
+    } catch {
+      return false;
+    }
+  }, []);
+}
+
+/**
+ * Laptop/desktop: full-width app. Narrow web or `?phoneFrame=1`: 390×844 QA frame.
+ */
+function WebShell({ children }: { children: ReactNode }) {
+  const { width } = useWindowDimensions();
+  const forcePhone = useForcePhoneFrame();
+
   if (Platform.OS !== 'web') {
     return <>{children}</>;
   }
 
+  const usePhoneFrame = forcePhone || width < FULL_WIDTH_BREAKPOINT;
+  if (!usePhoneFrame) {
+    return (
+      <View style={styles.fullBleed} accessibilityLabel="Full-width web vault">
+        {children}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.backdrop} accessibilityLabel="Phone-sized review frame">
-      <Text style={styles.hint}>Review frame · {PHONE_WIDTH}×{PHONE_HEIGHT}</Text>
+      <Text style={styles.hint}>
+        Review frame · {PHONE_WIDTH}×{PHONE_HEIGHT}
+        {forcePhone ? ' · ?phoneFrame=1' : ''}
+      </Text>
       <View style={styles.phoneChrome}>
         <View style={styles.phoneNotch} />
         <View style={styles.phoneScreen}>{children}</View>
@@ -24,21 +69,59 @@ function WebPhoneFrame({ children }: { children: ReactNode }) {
   );
 }
 
+function VaultDebugHint() {
+  const [summary, setSummary] = useState<VaultSyncDebugSummary | null>(null);
+  const enabled = Platform.OS === 'web' && isVaultDebugEnabled();
+
+  useEffect(() => {
+    if (!enabled) return;
+    const tick = () => setSummary(getVaultSyncDebugSummary());
+    tick();
+    const id = setInterval(tick, 2000);
+    return () => clearInterval(id);
+  }, [enabled]);
+
+  if (!enabled) return null;
+  const line = summary
+    ? `vaultDebug · host ${summary.host ?? 'none'} · pull ${summary.lastPullOk ? 'ok' : '—'} · applied ${summary.lastAppliedCount}`
+    : 'vaultDebug · waiting for first pull';
+  return (
+    <Text style={styles.vaultDebug} accessibilityLabel="Vault sync debug">
+      {line}
+    </Text>
+  );
+}
+
 export default function RootLayout() {
   useDigestNotificationRouting();
 
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    void pullVaultPackFromHost();
+    const id = setInterval(() => {
+      void pullVaultPackFromHost();
+    }, 15000);
+    return () => clearInterval(id);
+  }, []);
+
   return (
-    <WebPhoneFrame>
+    <WebShell>
+      <VaultDebugHint />
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: '#0f3d3e' },
-          headerTintColor: '#f4f7f5',
+          headerStyle: { backgroundColor: colors.brand },
+          headerTintColor: colors.onBrand,
           headerTitleStyle: { fontWeight: '700', fontSize: 20 },
-          contentStyle: { backgroundColor: '#f4f7f5' },
+          contentStyle: { backgroundColor: colors.canvas },
         }}
       >
         <Stack.Screen name="index" options={{ title: 'Family Health Vault' }} />
+        <Stack.Screen
+          name="(household)"
+          options={{ headerShown: false, title: 'Household' }}
+        />
+        <Stack.Screen name="clinicShare" options={{ title: 'Share with clinic' }} />
         <Stack.Screen name="family/index" options={{ title: 'My Family' }} />
         <Stack.Screen
           name="patient/[id]/index"
@@ -66,7 +149,11 @@ export default function RootLayout() {
         />
         <Stack.Screen
           name="patient/[id]/profile"
-          options={{ title: 'Profile (local)' }}
+          options={{ title: 'Profile & visit identity' }}
+        />
+        <Stack.Screen
+          name="patient/[id]/myStory"
+          options={{ title: 'My Story' }}
         />
         <Stack.Screen
           name="patient/[id]/foiWizard"
@@ -117,12 +204,20 @@ export default function RootLayout() {
           options={{ title: 'Proxy Access' }}
         />
         <Stack.Screen
+          name="patient/[id]/shareStory"
+          options={{ title: 'Share the story' }}
+        />
+        <Stack.Screen
           name="digest/daily"
-          options={{ title: 'Daily Morning Status' }}
+          options={{ title: 'Today' }}
         />
         <Stack.Screen
           name="digest/weekly"
-          options={{ title: 'Weekly Overview' }}
+          options={{ title: 'My Week' }}
+        />
+        <Stack.Screen
+          name="symptom-checker"
+          options={{ title: 'Symptom Checker' }}
         />
         <Stack.Screen
           name="delegate/[token]"
@@ -160,12 +255,25 @@ export default function RootLayout() {
           name="family-feed/upgrade"
           options={{ title: 'WALLET_PRO' }}
         />
+        <Stack.Screen
+          name="patient/[id]/familyTree"
+          options={{ title: 'Family health tree' }}
+        />
+        <Stack.Screen
+          name="upload/[token]"
+          options={{ title: 'Drop a document' }}
+        />
       </Stack>
-    </WebPhoneFrame>
+    </WebShell>
   );
 }
 
 const styles = StyleSheet.create({
+  fullBleed: {
+    flex: 1,
+    backgroundColor: '#f4f7f5',
+    ...(Platform.OS === 'web' ? ({ minHeight: '100vh' } as object) : null),
+  },
   backdrop: {
     flex: 1,
     alignItems: 'center',
@@ -182,6 +290,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 10,
     letterSpacing: 0.4,
+  },
+  vaultDebug: {
+    color: '#7a9a9b',
+    fontSize: 10,
+    fontWeight: '500',
+    marginBottom: 6,
+    letterSpacing: 0.2,
   },
   phoneChrome: {
     width: PHONE_WIDTH,
@@ -206,6 +321,6 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 26,
     overflow: 'hidden',
-    backgroundColor: '#f4f7f5',
+    backgroundColor: colors.canvas,
   },
 });

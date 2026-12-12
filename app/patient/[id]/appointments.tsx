@@ -1,5 +1,5 @@
 import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -20,7 +20,13 @@ import {
   upsertAppointment,
 } from '../../../db/appointments';
 import { mergeAppointments } from '../../../services/digestEngine';
+import {
+  formatProviderLabel,
+  searchProviders,
+} from '../../../services/providers/searchProviders';
+import { PROFESSION_LABELS } from '../../../types/providerDirectory';
 import type { DigestAppointment } from '../../../types/digest';
+import type { ProviderDirectoryEntry } from '../../../types/providerDirectory';
 
 function pickNextAppointment(
   appointments: DigestAppointment[],
@@ -57,6 +63,10 @@ export default function AppointmentsHubScreen() {
   const [clinicianName, setClinicianName] = useState('');
   const [prep, setPrep] = useState('');
   const [saving, setSaving] = useState(false);
+  const [providerQuery, setProviderQuery] = useState('');
+  const [providerHits, setProviderHits] = useState<ProviderDirectoryEntry[]>(
+    [],
+  );
 
   const merged = useMemo(
     () => mergeAppointments(dep?.appointments ?? [], live),
@@ -74,6 +84,15 @@ export default function AppointmentsHubScreen() {
       void load();
     }, [load]),
   );
+
+  useEffect(() => {
+    const q = providerQuery.trim();
+    if (q.length < 2) {
+      setProviderHits([]);
+      return;
+    }
+    setProviderHits(searchProviders({ text: q, limit: 6 }));
+  }, [providerQuery]);
 
   function startCreate() {
     setEditingId('new');
@@ -186,13 +205,42 @@ export default function AppointmentsHubScreen() {
             onChangeText={setLocation}
             placeholder="Clinic"
           />
-          <Text style={styles.label}>Clinician</Text>
+          <Text style={styles.label}>Clinician (search directory)</Text>
           <TextInput
             style={styles.input}
             value={clinicianName}
-            onChangeText={setClinicianName}
-            placeholder="Dr Name"
+            onChangeText={(t) => {
+              setClinicianName(t);
+              setProviderQuery(t);
+            }}
+            placeholder="Start typing a name or city"
           />
+          {providerHits.length > 0 ? (
+            <View style={styles.providerList}>
+              {providerHits.map((p) => (
+                <Pressable
+                  key={p.id}
+                  style={styles.providerHit}
+                  onPress={() => {
+                    setClinicianName(formatProviderLabel(p));
+                    setProviderQuery('');
+                    setProviderHits([]);
+                  }}
+                >
+                  <Text style={styles.providerHitTitle}>{p.displayName}</Text>
+                  <Text style={styles.meta}>
+                    {PROFESSION_LABELS[p.profession]}
+                    {p.specialty ? ` · ${p.specialty}` : ''} · {p.city},{' '}
+                    {p.jurisdiction}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <Text style={styles.meta}>
+            Fixtures from provincial college-style directories — tap to verify on
+            the official site later. NPs, pharmacists, and PTs included.
+          </Text>
           <Text style={styles.label}>Prep alert</Text>
           <TextInput
             style={[styles.input, styles.multiline]}
@@ -228,6 +276,28 @@ export default function AppointmentsHubScreen() {
             <Pressable onPress={() => startEdit(a)}>
               <Text style={styles.link}>Edit</Text>
             </Pressable>
+            <Link
+              href={{
+                pathname: `/patient/${id}/voiceDebrief`,
+                params: { appointmentId: a.appointmentId },
+              }}
+              asChild
+            >
+              <Pressable>
+                <Text style={styles.link}>Record</Text>
+              </Pressable>
+            </Link>
+            <Link
+              href={{
+                pathname: `/patient/${id}/appointmentPrep`,
+                params: { appointmentId: a.appointmentId },
+              }}
+              asChild
+            >
+              <Pressable>
+                <Text style={styles.link}>Prep</Text>
+              </Pressable>
+            </Link>
             <Pressable onPress={() => void onDelete(a.appointmentId)}>
               <Text style={styles.danger}>Delete</Text>
             </Pressable>
@@ -235,11 +305,19 @@ export default function AppointmentsHubScreen() {
         </View>
       ))}
 
-      <Link href={`/patient/${id}/voiceDebrief`} asChild>
+      <Link
+        href={{
+          pathname: `/patient/${id}/voiceDebrief`,
+          params: next?.appointmentId
+            ? { appointmentId: next.appointmentId }
+            : undefined,
+        }}
+        asChild
+      >
         <Pressable style={styles.row}>
           <Text style={styles.rowTitle}>Record Appointment</Text>
           <Text style={styles.rowMeta}>
-            Voice / typed debrief · post-visit notes
+            Mic recording · review before save · links to next visit when set
           </Text>
         </Pressable>
       </Link>
@@ -358,4 +436,12 @@ const styles = StyleSheet.create({
   secondaryText: { color: '#5a7374', fontWeight: '600' },
   homeLink: { paddingVertical: 12 },
   homeLinkText: { color: '#1d5c5e', fontWeight: '600' },
+  providerList: { gap: 6, marginBottom: 4 },
+  providerHit: {
+    backgroundColor: '#eef4f4',
+    borderRadius: 8,
+    padding: 10,
+    gap: 2,
+  },
+  providerHitTitle: { fontWeight: '700', color: '#0f3d3e', fontSize: 14 },
 });

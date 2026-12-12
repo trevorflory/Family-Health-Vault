@@ -802,3 +802,111 @@ export async function runLocalFullTestPathSandbox(options?: {
     walletPro: true,
   };
 }
+
+export interface CompetitiveRoadmapDogfoodResult {
+  patientId: string;
+  walletPlan: string;
+  trialEndsAtISO: string | null;
+  familyTreeMembers: number;
+  visitPrepCues: number;
+  uploadLinkPath: string;
+  syncAccepted: boolean;
+  digestAlertsConsented: boolean;
+  insightsSeries: number;
+  sbarUri: string;
+  qaHints: string[];
+}
+
+/**
+ * Competitive-roadmap dogfood: seed → trial → family tree → upload link →
+ * Montreal ciphertext driver smoke → Insights series → SBAR.
+ * Digest push still needs a native opt-in on Daily digest (web cannot schedule).
+ */
+export async function runCompetitiveRoadmapDogfood(options?: {
+  patientId?: string;
+  caregiverId?: string;
+  now?: Date;
+}): Promise<CompetitiveRoadmapDogfoodResult> {
+  const patientId = options?.patientId ?? SEED_DAD_ID;
+  const caregiverId = options?.caregiverId ?? DEMO_CAREGIVER_ID;
+  const now = options?.now ?? new Date();
+
+  const { seedLocalSandboxData: seed } = await import('./mockSeeder');
+  await seed();
+
+  const { startSandboxWalletTrial, getDeviceWalletPlan, getDeviceTrialEndsAtISO } =
+    await import('../services/walletEntitlements');
+  startSandboxWalletTrial(now.toISOString());
+
+  const {
+    seedDemoFamilyTree,
+    compileVisitPrepTreeCues,
+  } = await import('../services/familyTree');
+  const tree = seedDemoFamilyTree(patientId);
+  const cues = compileVisitPrepTreeCues(tree);
+
+  const {
+    issueCaregiverUploadLink,
+    uploadLinkPath,
+  } = await import('../services/caregiverUploadLink');
+  const uploadGrant = issueCaregiverUploadLink({
+    patientId,
+    issuedByCaregiverId: caregiverId,
+    label: 'Dogfood lab drop',
+  });
+
+  const { MONTREAL_REGION, isTrialActive } = await import(
+    '@family-health-vault/shared'
+  );
+  const {
+    buildCiphertextEnvelope,
+    createVaultSyncDriver,
+  } = await import('../services/sync/vaultSyncDriver');
+  const driver = createVaultSyncDriver(MONTREAL_REGION);
+  const envelope = buildCiphertextEnvelope({
+    // Opaque base64 only — never JSON/plaintext PHI in the envelope body.
+    ciphertextBase64: 'ZG9nZm9vZC1jaXBoZXItdmF1bHQtZW52ZWxvcGU=',
+    keyId: 'dogfood-device-key',
+    createdAtISO: now.toISOString(),
+  });
+  const syncPush = await driver.pushEncrypted(envelope);
+
+  const { listMedicalEventsForPatient } = await import('../db/medicalEvents');
+  const { compileBiomarkerTrends } = await import('../services/biomarkerTrends');
+  const events = await listMedicalEventsForPatient(patientId);
+  const series = compileBiomarkerTrends(events);
+
+  const { grantConsent } = await import('../db/consentRegistry');
+  const { hasDigestNotificationConsent } = await import(
+    '../services/digestNotificationConsent'
+  );
+  grantConsent('DIGEST_NOTIFICATIONS');
+  const digestAlertsConsented = hasDigestNotificationConsent();
+
+  const sbar = await runDadSbarSandbox({ now });
+
+  const trialEnds = getDeviceTrialEndsAtISO();
+  return {
+    patientId,
+    walletPlan:
+      trialEnds && isTrialActive(trialEnds, now)
+        ? 'TRIAL'
+        : getDeviceWalletPlan(),
+    trialEndsAtISO: trialEnds,
+    familyTreeMembers: tree.members.length,
+    visitPrepCues: cues.length,
+    uploadLinkPath: uploadLinkPath(uploadGrant.tokenId),
+    syncAccepted: syncPush.accepted === true,
+    digestAlertsConsented,
+    insightsSeries: series.length,
+    sbarUri: sbar.uri,
+    qaHints: [
+      `/family-feed/upgrade`,
+      `/patient/${patientId}/familyTree`,
+      `/patient/${patientId}/insights`,
+      uploadLinkPath(uploadGrant.tokenId),
+      `/digest/daily`,
+      `/patient/${patientId}/voiceDebrief?mode=during`,
+    ],
+  };
+}

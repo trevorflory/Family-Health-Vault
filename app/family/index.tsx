@@ -66,8 +66,8 @@ export default function FamilyRosterScreen() {
       <Text style={styles.kicker}>Household</Text>
       <Text style={styles.heading}>My Family</Text>
       <Text style={styles.lede}>
-        Open anyone’s care hub. Medication adherence for the week sits on each
-        tile below.
+        Open anyone’s care hub, then Profile to rename tiles to match your
+        family. Medication adherence for the week sits on each tile below.
       </Text>
 
       {people.map((p) => {
@@ -76,20 +76,17 @@ export default function FamilyRosterScreen() {
         return (
           <Link key={p.patientId} href={`/patient/${p.patientId}`} asChild>
             <Pressable style={styles.tile}>
-              <Text style={styles.nick}>
+              <Text style={styles.nick} numberOfLines={1}>
                 {isSelf ? 'Myself' : p.nickname}
-              </Text>
-              <Text style={styles.meta}>
-                {p.displayName} · {p.ageYears}y · {p.city}
+                {p.ageYears ? ` · ${p.ageYears}y` : ''}
+                {p.city ? ` · ${p.city}` : ''}
               </Text>
               {a ? (
                 <Text style={styles.adherence}>
-                  Med adherence (prior 7d): {Math.round(a.adherenceRate * 100)}% (
+                  Meds this week: {Math.round(a.adherenceRate * 100)}% (
                   {a.dosesTaken}/{a.dosesScheduled})
                 </Text>
-              ) : (
-                <Text style={styles.adherence}>Med adherence: not tracked</Text>
-              )}
+              ) : null}
             </Pressable>
           </Link>
         );

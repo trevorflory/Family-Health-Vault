@@ -8,6 +8,14 @@ jest.mock('../db/medicalEvents', () => ({
   listMedicalEventsForPatient: jest.fn(async () => []),
 }));
 
+jest.mock('../db/visitIdentity', () => ({
+  getVisitIdentity: jest.fn(async () => null),
+}));
+
+jest.mock('../db/patientStory', () => ({
+  getPatientStory: jest.fn(async () => null),
+}));
+
 import {
   compileBiomarkerTrends,
   formatBiomarkerSummaryLines,

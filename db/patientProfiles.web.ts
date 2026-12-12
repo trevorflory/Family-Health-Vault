@@ -1,23 +1,24 @@
+/**
+ * Web PatientProfiles store — localStorage durability (same device).
+ * Not in the multi-device vault pack by design.
+ */
+
 import type {
   PatientProfileRecord,
   SeedMedication,
   SeedVaccine,
 } from '../types/patientProfile';
 import {
-  clearSessionMap,
-  loadSessionMap,
-  persistSessionMap,
-} from './webSessionMap';
+  clearWebLocalMap,
+  loadWebLocalMap,
+  persistWebLocalMap,
+} from './webLocalMap';
 
-/**
- * Web PatientProfiles store (sessionStorage-backed).
- * Avoids expo-sqlite / wa-sqlite.wasm under Metro web.
- */
 const STORAGE_KEY = 'healthcare.web.patientProfiles.v1';
-const memoryStore = loadSessionMap<PatientProfileRecord>(STORAGE_KEY);
+const memoryStore = loadWebLocalMap<PatientProfileRecord>(STORAGE_KEY);
 
 function persist(): void {
-  persistSessionMap(STORAGE_KEY, memoryStore);
+  persistWebLocalMap(STORAGE_KEY, memoryStore);
 }
 
 export async function upsertPatientProfile(
@@ -82,5 +83,5 @@ export function parseVaccinesJson(json: string): SeedVaccine[] {
 
 export function __resetPatientProfilesForTests(): void {
   memoryStore.clear();
-  clearSessionMap(STORAGE_KEY);
+  clearWebLocalMap(STORAGE_KEY);
 }

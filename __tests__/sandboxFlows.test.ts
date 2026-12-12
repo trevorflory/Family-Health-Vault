@@ -60,6 +60,14 @@ jest.mock('../db/patientProfiles', () => ({
   })),
 }));
 
+jest.mock('../db/visitIdentity', () => ({
+  getVisitIdentity: jest.fn(async () => null),
+}));
+
+jest.mock('../db/patientStory', () => ({
+  getPatientStory: jest.fn(async () => null),
+}));
+
 import { DEMO_CAREGIVER_ID } from '../data/caregiverHousehold';
 import {
   previewDadSbarHtml,

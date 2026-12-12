@@ -14,7 +14,12 @@ import {
   listLocalVitals,
   type LocalVitalType,
 } from '../../../db/localVitals';
+import {
+  listWearableAggregates,
+  upsertWearableAggregates,
+} from '../../../db/wearableSummaries';
 import type { CareObservation } from '../../../types/careObservation';
+import type { WearableDailyAggregate } from '../../../services/wearables/retentionPolicy';
 
 const TYPES: LocalVitalType[] = [
   'BP_SYS',
@@ -25,18 +30,24 @@ const TYPES: LocalVitalType[] = [
 ];
 
 /**
- * Caregiver-entered vitals for local full-test (feeds CareObservations + MedicalEvents).
+ * Official (manual/clinic) vitals + opt-in wearable summaries (tiny retention).
  */
 export default function VitalsEditorScreen() {
   const { id: patientId } = useLocalSearchParams<{ id: string }>();
   const [type, setType] = useState<LocalVitalType>('BP_SYS');
   const [value, setValue] = useState('');
   const [rows, setRows] = useState<CareObservation[]>([]);
+  const [wearables, setWearables] = useState<WearableDailyAggregate[]>([]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!patientId) return;
-    setRows(await listLocalVitals(patientId));
+    const [official, wear] = await Promise.all([
+      listLocalVitals(patientId),
+      listWearableAggregates(patientId),
+    ]);
+    setRows(official);
+    setWearables(wear);
   }, [patientId]);
 
   useFocusEffect(
@@ -61,14 +72,60 @@ export default function VitalsEditorScreen() {
     }
   }
 
+  async function onDemoWearableImport() {
+    if (!patientId) return;
+    setBusy(true);
+    try {
+      const today = new Date();
+      const dayKey = today.toISOString().slice(0, 10);
+      await upsertWearableAggregates(patientId, [
+        {
+          patientId,
+          metric: 'RESTING_HR',
+          dayKey,
+          value: 68,
+          unit: 'bpm',
+          deviceLabel: 'Apple Watch (demo)',
+          source: 'APPLE_HEALTH',
+        },
+        {
+          patientId,
+          metric: 'SPO2_NIGHTLY',
+          dayKey,
+          value: 95,
+          unit: '%',
+          deviceLabel: 'Apple Watch (demo)',
+          source: 'APPLE_HEALTH',
+        },
+        {
+          patientId,
+          metric: 'SLEEP_HOURS',
+          dayKey,
+          value: 6.5,
+          unit: 'h',
+          deviceLabel: 'Oura (demo)',
+          source: 'OURA',
+        },
+      ]);
+      await load();
+      Alert.alert(
+        'Wearable summary imported',
+        'Daily aggregates only — raw streams are not stored. Opt-in demo for QA.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.heading}>Vitals (local)</Text>
+      <Text style={styles.heading}>Vitals</Text>
       <Text style={styles.lede}>
-        Enter point-of-care style readings for QA. Saved on-device and mirrored
-        into MedicalEvents for Insights / SBAR — not a diagnosis.
+        Official readings you enter stay in the vault. Wearables are opt-in
+        summaries only (tiny storage) — not clinic-validated.
       </Text>
 
+      <Text style={styles.section}>Official / caregiver-entered</Text>
       <Text style={styles.label}>Type</Text>
       <View style={styles.chips}>
         {TYPES.map((t) => (
@@ -93,13 +150,34 @@ export default function VitalsEditorScreen() {
         <Text style={styles.primaryText}>{busy ? 'Saving…' : 'Add vital'}</Text>
       </Pressable>
 
-      <Text style={styles.section}>Recent ({rows.length})</Text>
+      <Text style={styles.section}>Official recent ({rows.length})</Text>
       {rows.slice(0, 20).map((r) => (
         <View key={r.id} style={styles.card}>
           <Text style={styles.cardTitle}>
             {r.display}: {r.numericValue} {r.unit}
           </Text>
           <Text style={styles.meta}>{r.effectiveDateTimeISO}</Text>
+        </View>
+      ))}
+
+      <Text style={styles.section}>Wearables (opt-in summaries)</Text>
+      <Text style={styles.meta}>
+        Raw SpO₂ / HR streams are not kept. We store daily aggregates (~7–28
+        days) then weekly rollups for SBAR discussion only.
+      </Text>
+      <Pressable style={styles.secondary} onPress={() => void onDemoWearableImport()}>
+        <Text style={styles.secondaryText}>
+          Import demo Apple / Oura daily summaries
+        </Text>
+      </Pressable>
+      {wearables.map((w) => (
+        <View key={`${w.metric}-${w.dayKey}`} style={styles.card}>
+          <Text style={styles.cardTitle}>
+            {w.metric}: {w.value} {w.unit}
+          </Text>
+          <Text style={styles.meta}>
+            {w.dayKey} · {w.deviceLabel} · {w.source}
+          </Text>
         </View>
       ))}
 
@@ -144,6 +222,14 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   primaryText: { color: '#fff', fontWeight: '700', textAlign: 'center' },
+  secondary: {
+    borderWidth: 1,
+    borderColor: '#0f3d3e',
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+  },
+  secondaryText: { color: '#0f3d3e', fontWeight: '700', textAlign: 'center' },
   section: {
     marginTop: 8,
     fontSize: 12,

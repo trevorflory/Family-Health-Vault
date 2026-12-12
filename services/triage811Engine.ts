@@ -1,4 +1,7 @@
 import { getEffectiveVaultProfile } from './effectiveVault';
+import { TRIAGE_811_REGULATORY_NOTICE } from './samdNotices';
+import type { VisitIdentity } from '../types/clinicIntake';
+import { maskHealthCard } from '../types/clinicIntake';
 import type {
   DispatcherCue,
   MedicationRecord,
@@ -6,8 +9,18 @@ import type {
   Triage811Output,
 } from '../types/triage811';
 
-export const REGULATORY_NOTICE =
-  'This tool is a Contextual Summarizer and Caregiver Script Assistant only. It does not diagnose conditions, triage acuity, or prescribe treatments. Follow guidance from the 811 nurse or other qualified clinicians.';
+async function loadVisitIdentity(
+  patientId: string,
+): Promise<VisitIdentity | null> {
+  try {
+    const mod = await import('../db/visitIdentity');
+    return await mod.getVisitIdentity(patientId);
+  } catch {
+    return null;
+  }
+}
+
+export const REGULATORY_NOTICE = TRIAGE_811_REGULATORY_NOTICE;
 
 /** Common acute symptom checklist options for the prep UI. */
 export const ACUTE_SYMPTOM_OPTIONS = [
@@ -35,8 +48,11 @@ export const SYMPTOM_GUIDE_CATEGORIES = [
     seeds: ['Sudden onset confusion', 'Difficulty speaking', 'Fall with possible injury'],
     followUps: [
       'Started in the last hour',
+      'Started earlier today',
       'Face droop or one-sided weakness noticed',
       'Hit head during fall',
+      'Harder to wake than usual',
+      'Worse when standing or walking',
     ],
   },
   {
@@ -45,8 +61,11 @@ export const SYMPTOM_GUIDE_CATEGORIES = [
     seeds: ['Chest pain or pressure', 'Shortness of breath', 'Worsening cough'],
     followUps: [
       'Pain with exertion',
+      'Pain at rest',
       'Wheeze or inhaler used today',
       'Lips or fingertips look blue to you',
+      'Coughing up blood or pink froth (as observed)',
+      'Needs to sit upright to breathe',
     ],
   },
   {
@@ -56,7 +75,10 @@ export const SYMPTOM_GUIDE_CATEGORIES = [
     followUps: [
       'Unable to keep fluids down',
       'Fever over 24 hours',
+      'Fever with stiff neck or rash',
       'Blood in vomit or stool (as observed)',
+      'Severe belly pain that is getting worse',
+      'Fewer wet diapers / less urine than usual',
     ],
   },
   {
@@ -70,10 +92,25 @@ export const SYMPTOM_GUIDE_CATEGORIES = [
     ],
     followUps: [
       'Getting worse over the last few hours',
+      'About the same since it started',
       'New medication started this week',
+      'Allergic reaction suspected (swelling, hives)',
+      'Pain score feels severe to the caregiver',
       'Caregiver is alone and needs coaching',
     ],
   },
+] as const;
+
+/** Timing / course chips shown after category pick (feeds script context only). */
+export const SYMPTOM_CONTEXT_CHIPS = [
+  'Started in the last hour',
+  'Started earlier today',
+  'Started yesterday or before',
+  'Getting worse',
+  'About the same',
+  'Improving a little',
+  'Person is harder to wake or more confused than baseline',
+  'Person can drink / take meds as usual',
 ] as const;
 
 /**
@@ -160,10 +197,19 @@ function formatSymptomList(currentSymptoms: string[]): string {
 function buildSpokenIntro(
   profile: PatientVaultProfile,
   currentSymptoms: string[],
+  identity: VisitIdentity | null,
+  forSelf: boolean,
 ): string {
   const symptoms = formatSymptomList(currentSymptoms);
   const name = profile.preferredName?.trim() || profile.fullName;
-  return `I'm calling about my ${profile.ageYears}-year-old ${sexPhrase(profile.sex)} ${profile.relationshipLabel}, ${name}. Today I'm concerned about: ${symptoms}. I have their history and medications ready if you need them.`;
+  const dob = identity?.dateOfBirth ? ` DOB ${identity.dateOfBirth}.` : '';
+  const card = identity?.healthCardNumber
+    ? ` Health card ending ${maskHealthCard(identity.healthCardNumber)}.`
+    : '';
+  if (forSelf) {
+    return `I'm calling about myself, ${name}, age ${profile.ageYears}.${dob}${card} Today I'm concerned about: ${symptoms}. I have my medication list and history ready if you need them.`;
+  }
+  return `I'm calling about my ${profile.ageYears}-year-old ${sexPhrase(profile.sex)} ${profile.relationshipLabel}, ${name}.${dob}${card} Today I'm concerned about: ${symptoms}. I have their history and medications ready if you need them.`;
 }
 
 /**
@@ -173,6 +219,7 @@ function buildSpokenIntro(
 export function buildDispatcherCueSheet(
   profile: PatientVaultProfile,
   currentSymptoms: string[],
+  identity: VisitIdentity | null = null,
 ): Triage811Output['dispatcherCueSheet'] {
   const name = profile.preferredName?.trim()
     ? `${profile.fullName} (goes by ${profile.preferredName.trim()})`
@@ -191,10 +238,21 @@ export function buildDispatcherCueSheet(
     markers.length > 0
       ? ` Extra context on file: ${markers.slice(0, 2).join('; ')}.`
       : '';
+  const allergy = identity?.allergiesWithReactions?.trim()
+    ? ` Allergies: ${identity.allergiesWithReactions.trim()}.`
+    : '';
+  const pharmacy = identity?.preferredPharmacy?.trim()
+    ? ` Pharmacy: ${identity.preferredPharmacy.trim()}.`
+    : '';
+  const card = identity?.healthCardNumber
+    ? ` Health card on file ending ${maskHealthCard(identity.healthCardNumber)}.`
+    : '';
 
   const who: DispatcherCue = {
     dispatcherAsks: 'Who are you calling about? What is their age and relationship to you?',
-    readyAnswer: `${name}, ${profile.ageYears}-year-old ${sexPhrase(profile.sex)}, my ${profile.relationshipLabel}.`,
+    readyAnswer: `${name}, ${profile.ageYears}-year-old ${sexPhrase(profile.sex)}, my ${profile.relationshipLabel}.${
+      identity?.dateOfBirth ? ` DOB ${identity.dateOfBirth}.` : ''
+    }${card}`,
   };
 
   const whatsHappening: DispatcherCue = {
@@ -206,7 +264,7 @@ export function buildDispatcherCueSheet(
   const historyMeds: DispatcherCue = {
     dispatcherAsks:
       'Do they have any medical conditions or take medications regularly?',
-    readyAnswer: `Conditions on file: ${conditions}. Medications: ${meds}.`,
+    readyAnswer: `Conditions on file: ${conditions}. Medications: ${meds}.${allergy}${pharmacy}`,
   };
 
   const recentContext: DispatcherCue = {
@@ -322,9 +380,13 @@ export async function generate811Script(
     .map((s) => (typeof s === 'string' ? s.trim() : ''))
     .filter(Boolean);
 
+  const identity = await loadVisitIdentity(patientId);
+  const forSelf =
+    profile.relationshipLabel === 'self' || patientId === 'pt-self-01';
+
   return {
-    spokenIntroScript: buildSpokenIntro(profile, symptoms),
-    dispatcherCueSheet: buildDispatcherCueSheet(profile, symptoms),
+    spokenIntroScript: buildSpokenIntro(profile, symptoms, identity, forSelf),
+    dispatcherCueSheet: buildDispatcherCueSheet(profile, symptoms, identity),
     historicalRedFlags: deriveHistoricalRedFlags(profile, symptoms),
     questionsToAskNurse: buildQuestionsToAskNurse(profile, symptoms),
     regulatoryNotice: REGULATORY_NOTICE,

@@ -1,12 +1,14 @@
 /**
  * Non-med Today checklist done marks.
- * Web: sessionStorage; Native: SQLite (see agendaMarks.ts).
+ * Web: localStorage + vault host push; Native: SQLite (see agendaMarks.ts).
  */
 
 import {
-  loadSessionMap,
-  persistSessionMap,
-} from './webSessionMap';
+  clearWebLocalMap,
+  loadWebLocalMap,
+  persistWebLocalMap,
+  scheduleVaultHostPushFromStore,
+} from './webLocalMap';
 
 export interface AgendaDoneMark {
   id: string;
@@ -16,10 +18,10 @@ export interface AgendaDoneMark {
 }
 
 const STORAGE_KEY = 'healthcare.web.agendaMarks.v1';
-const memoryStore = loadSessionMap<AgendaDoneMark>(STORAGE_KEY);
+const memoryStore = loadWebLocalMap<AgendaDoneMark>(STORAGE_KEY);
 
 function persist(): void {
-  persistSessionMap(STORAGE_KEY, memoryStore);
+  persistWebLocalMap(STORAGE_KEY, memoryStore);
 }
 
 function rowId(itemId: string, dateKey: string): string {
@@ -41,6 +43,7 @@ export async function markAgendaItemDone(input: {
   };
   memoryStore.set(id, row);
   persist();
+  scheduleVaultHostPushFromStore();
   return row;
 }
 
@@ -50,6 +53,7 @@ export async function clearAgendaItemDone(
 ): Promise<void> {
   memoryStore.delete(rowId(itemId, dateKey));
   persist();
+  scheduleVaultHostPushFromStore();
 }
 
 export async function listAgendaItemsDone(dateKey: string): Promise<string[]> {
@@ -68,4 +72,9 @@ export async function setAgendaItemDone(input: {
   } else {
     await clearAgendaItemDone(input.itemId, input.dateKey);
   }
+}
+
+export function __resetAgendaMarksForTests(): void {
+  memoryStore.clear();
+  clearWebLocalMap(STORAGE_KEY);
 }
