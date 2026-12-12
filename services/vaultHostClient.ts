@@ -1,7 +1,8 @@
 /**
  * Resolve mini PC vault host URL for dogfood multi-device sharing.
- * Prefer EXPO_PUBLIC_VAULT_HOST_URL; on web, default to https://<same hostname>:43128.
- * Plain http is only allowed for loopback hosts — PHI must not cross the LAN unencrypted.
+ * Prefer EXPO_PUBLIC_VAULT_HOST_URL; on web, default to https://<same hostname>:43128
+ * (https://127.0.0.1:43128 on the host PC). Plain http is only allowed for loopback hosts —
+ * PHI must not cross the LAN unencrypted — and must be set explicitly via the env var.
  *
  * Every /v1 call sends `Authorization: Bearer <token>`. The token is paired per device by
  * opening the app once with `#vaultToken=<VAULT_HOST_TOKEN>` (fragment never leaves the
@@ -41,11 +42,9 @@ export function resolveVaultHostUrl(): string | null {
 
   if (typeof window !== 'undefined' && window.location?.hostname) {
     const host = window.location.hostname;
-    if (host && !isLoopbackHostname(host)) {
-      return `https://${host}:${VAULT_HOST_PORT}`;
-    }
-    // This PC browser — loopback never leaves the machine.
-    return `http://127.0.0.1:${VAULT_HOST_PORT}`;
+    // The LAN-shared host always runs TLS, so the host PC's own browser uses https too.
+    const target = isLoopbackHostname(host) ? '127.0.0.1' : host;
+    return `https://${target}:${VAULT_HOST_PORT}`;
   }
   return null;
 }

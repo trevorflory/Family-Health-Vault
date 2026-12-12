@@ -10,7 +10,8 @@
  *
  * Required: VAULT_HOST_TOKEN (>=32 chars) — shared secret every client must send.
  * TLS: VAULT_HOST_TLS_CERT + VAULT_HOST_TLS_KEY (PEM paths) → HTTPS on 0.0.0.0.
- *      Without TLS the host serves plain HTTP on 127.0.0.1 only (same-PC browser).
+ *      Without TLS the host serves plain HTTP on 127.0.0.1 only (same-PC browser, which
+ *      must then set EXPO_PUBLIC_VAULT_HOST_URL=http://127.0.0.1:43128).
  * Optional: VAULT_PACK_KEY (>=32 chars) → AES-256-GCM at rest on disk.
  * Optional: VAULT_HOST_ALLOW_PUBLIC=1 → skip private-IP client check (not recommended).
  */
@@ -221,7 +222,9 @@ server.listen(PORT, BIND_HOST, () => {
   );
   if (!USE_TLS) {
     console.log(
-      '[vault-lan] No TLS cert — loopback only. Set VAULT_HOST_TLS_CERT/KEY to serve other devices.',
+      '[vault-lan] No TLS cert — loopback only (app needs EXPO_PUBLIC_VAULT_HOST_URL=http://127.0.0.1:' +
+        PORT +
+        '). Set VAULT_HOST_TLS_CERT/KEY to serve other devices.',
     );
   }
   console.log('[vault-lan] Keep this on home Wi-Fi only — no public expose.');

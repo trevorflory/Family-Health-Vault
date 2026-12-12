@@ -46,10 +46,15 @@ describe('vaultHostClient', () => {
     expect(isSecureVaultHostUrl('not a url')).toBe(false);
   });
 
-  it('defaults LAN web clients to https', () => {
+  it('defaults web clients to https, including on the host PC', () => {
     installWindow('192.168.1.5');
     expect(resolveVaultHostUrl()).toBe('https://192.168.1.5:43128');
     installWindow('localhost');
+    expect(resolveVaultHostUrl()).toBe('https://127.0.0.1:43128');
+  });
+
+  it('allows explicit loopback http from env', () => {
+    process.env.EXPO_PUBLIC_VAULT_HOST_URL = 'http://127.0.0.1:43128';
     expect(resolveVaultHostUrl()).toBe('http://127.0.0.1:43128');
   });
 
