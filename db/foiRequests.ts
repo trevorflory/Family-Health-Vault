@@ -126,6 +126,14 @@ export async function listFOIRequestsForPatient(
   return rows;
 }
 
+export async function listAllFOIRequests(): Promise<FOIRequestRecord[]> {
+  const db = await getDb();
+  return db.getAllAsync<FOIRequestRecord>(
+    `SELECT id, patientId, jurisdiction, facilityId, payloadJson, pdfUri, status, createdAt, updatedAt
+     FROM FOIRequests ORDER BY updatedAt DESC`,
+  );
+}
+
 export async function getFOIRequestById(
   id: string,
 ): Promise<FOIRequestRecord | null> {

@@ -1,13 +1,14 @@
 /**
  * Local med-dose “given” marks for digest Mark Meds Given.
- * Web: sessionStorage; Native: SQLite (see medDoses.ts).
+ * Web: localStorage + vault host push; Native: SQLite (see medDoses.ts).
  */
 
 import {
-  clearSessionMap,
-  loadSessionMap,
-  persistSessionMap,
-} from './webSessionMap';
+  clearWebLocalMap,
+  loadWebLocalMap,
+  persistWebLocalMap,
+  scheduleVaultHostPushFromStore,
+} from './webLocalMap';
 
 export interface MedDoseMark {
   id: string;
@@ -19,10 +20,10 @@ export interface MedDoseMark {
 }
 
 const STORAGE_KEY = 'healthcare.web.medDoses.v1';
-const memoryStore = loadSessionMap<MedDoseMark>(STORAGE_KEY);
+const memoryStore = loadWebLocalMap<MedDoseMark>(STORAGE_KEY);
 
 function persist(): void {
-  persistSessionMap(STORAGE_KEY, memoryStore);
+  persistWebLocalMap(STORAGE_KEY, memoryStore);
 }
 
 function markId(
@@ -54,6 +55,7 @@ export async function markMedDosesGiven(input: {
     saved.push(row);
   }
   persist();
+  scheduleVaultHostPushFromStore();
   return saved;
 }
 
@@ -79,6 +81,12 @@ export async function listMedDosesGivenBetween(
   );
 }
 
+export async function listMedDoseMarksForDate(
+  dateKey: string,
+): Promise<MedDoseMark[]> {
+  return [...memoryStore.values()].filter((r) => r.dateKey === dateKey);
+}
+
 export async function clearMedDoseGiven(
   patientId: string,
   medicationId: string,
@@ -86,6 +94,7 @@ export async function clearMedDoseGiven(
 ): Promise<void> {
   memoryStore.delete(markId(patientId, medicationId, dateKey));
   persist();
+  scheduleVaultHostPushFromStore();
 }
 
 export async function setMedDoseGiven(input: {
@@ -111,5 +120,5 @@ export async function setMedDoseGiven(input: {
 
 export function __resetMedDosesForTests(): void {
   memoryStore.clear();
-  clearSessionMap(STORAGE_KEY);
+  clearWebLocalMap(STORAGE_KEY);
 }

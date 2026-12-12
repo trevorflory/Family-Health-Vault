@@ -4,6 +4,8 @@
  * Optional proxy gate: READ_VAULT check + append-only access log.
  */
 
+import type { PatientStory, VisitIdentity } from '../types/clinicIntake';
+import { maskHealthCard } from '../types/clinicIntake';
 import type { MedicalEventRecord, OcrParsedPayload, VisitDebriefParsed } from '../types/db';
 import type { AccessLogEntry, ProxyGrant } from '../types/proxyAccess';
 import {
@@ -65,7 +67,37 @@ function summarizeEvent(event: MedicalEventRecord): AskVaultCitation {
   };
 }
 
-export function buildAskVaultContext(events: MedicalEventRecord[]): {
+export function formatIdentityContextLine(
+  identity?: VisitIdentity | null,
+): string | null {
+  if (!identity) return null;
+  const name =
+    identity.preferredName?.trim() ||
+    identity.legalName?.trim() ||
+    null;
+  const parts = [
+    name ? `Name: ${name}` : null,
+    identity.dateOfBirth ? `DOB: ${identity.dateOfBirth}` : null,
+    identity.healthCardNumber
+      ? `Health card: ${maskHealthCard(identity.healthCardNumber)}`
+      : null,
+    identity.primaryCareProvider
+      ? `PCP: ${identity.primaryCareProvider.trim()}`
+      : null,
+    identity.allergiesWithReactions
+      ? `Allergies (stated): ${clip(identity.allergiesWithReactions, 160)}`
+      : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}
+
+export function buildAskVaultContext(
+  events: MedicalEventRecord[],
+  options?: {
+    identity?: VisitIdentity | null;
+    story?: PatientStory | null;
+  },
+): {
   context: string;
   citations: AskVaultCitation[];
 } {
@@ -77,13 +109,24 @@ export function buildAskVaultContext(events: MedicalEventRecord[]): {
     (c, i) =>
       `[${i + 1}] id=${c.eventId} kind=${c.kind} status=${c.status}: ${c.summary}`,
   );
+  const identityLine = formatIdentityContextLine(options?.identity);
+  const storyBody = options?.story?.body?.trim();
+  const storyBlock = storyBody
+    ? [
+        'My Story (caregiver narrative — educational context only):',
+        clip(storyBody, 800),
+      ]
+    : [];
   return {
     citations,
     context: [
       'Patient vault excerpts (educational context only — not a diagnosis):',
-      ...lines,
+      ...(identityLine ? [`Visit identity: ${identityLine}`] : []),
+      ...storyBlock,
+      ...(lines.length ? ['', 'MedicalEvents:', ...lines] : ['', 'MedicalEvents: (none on file)']),
       '',
-      'When answering, cite event ids from the list above. Do not invent labs or medications.',
+      'When answering, cite event ids from the list above when present. Do not invent labs or medications.',
+      'Never repeat full health-card numbers — only masked forms already shown.',
       'Structure every reply as Bottom Line Up Front: start with one short BLUF paragraph, then a blank line, then supporting detail.',
       'Prefix the first paragraph with "BLUF:" and the detail section with "Details:".',
     ].join('\n'),
@@ -123,6 +166,8 @@ export function formatBlufAnswer(raw: string): { bluf: string; detail: string } 
 export async function askMyVault(options: {
   question: string;
   events: MedicalEventRecord[];
+  identity?: VisitIdentity | null;
+  story?: PatientStory | null;
   config?: LocalAIClientConfig;
   /** When set, requires an active READ_VAULT grant and appends an access log. */
   proxy?: {
@@ -150,7 +195,10 @@ export async function askMyVault(options: {
     }
   }
 
-  const { context, citations } = buildAskVaultContext(options.events);
+  const { context, citations } = buildAskVaultContext(options.events, {
+    identity: options.identity,
+    story: options.story,
+  });
   const answer = await queryLocalLLM(options.question, context, {
     allowOfflineFallback: true,
     ...options.config,

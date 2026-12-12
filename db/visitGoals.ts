@@ -6,6 +6,7 @@ export interface VisitGoalDraft {
 }
 
 const store = new Map<string, VisitGoalDraft>();
+let lastUpdatedAtMs = 0;
 
 function key(patientId: string, appointmentId: string): string {
   return `${patientId}:${appointmentId}`;
@@ -23,11 +24,13 @@ export async function setVisitGoals(input: {
   appointmentId: string;
   goalsText: string;
 }): Promise<VisitGoalDraft> {
+  const ms = Math.max(Date.now(), lastUpdatedAtMs + 1);
+  lastUpdatedAtMs = ms;
   const draft: VisitGoalDraft = {
     patientId: input.patientId,
     appointmentId: input.appointmentId,
     goalsText: input.goalsText.trim(),
-    updatedAt: new Date().toISOString(),
+    updatedAt: new Date(ms).toISOString(),
   };
   store.set(key(input.patientId, input.appointmentId), draft);
   return draft;

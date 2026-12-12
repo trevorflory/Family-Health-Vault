@@ -3,26 +3,30 @@ import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { PersonDayChecklist } from '../../components/PersonDayChecklist';
 import { DEMO_CAREGIVER_ID } from '../../data/caregiverHousehold';
 import { listAgendaItemsDone, setAgendaItemDone } from '../../db/agendaMarks';
 import { setMedDoseGiven } from '../../db/medDoses';
 import { compileCareImpactSummary } from '../../services/careImpact';
 import {
+  disableDigestNotifications,
+  enableDigestNotifications,
+  hasDigestNotificationConsent,
+} from '../../services/digestNotificationConsent';
+import {
   compileDailyDigest,
   createLiveDigestLoaders,
 } from '../../services/digestEngine';
 import type { CareImpactSummary } from '../../types/careObservation';
-import type {
-  DailyDigestPayload,
-  DailyDependantSection,
-  DigestMedicationDue,
-} from '../../types/digest';
+import type { DailyDigestPayload } from '../../types/digest';
+import { colors, radius } from '../../theme/tokens';
 
 function localDateKey(d: Date = new Date()): string {
   const y = d.getFullYear();
@@ -31,250 +35,10 @@ function localDateKey(d: Date = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
-function MedCheckboxRow({
-  med,
-  onToggle,
-}: {
-  med: DigestMedicationDue;
-  onToggle: () => void;
-}) {
-  return (
-    <Pressable style={styles.medRow} onPress={onToggle}>
-      <View style={[styles.checkbox, med.given && styles.checkboxOn]}>
-        {med.given ? <Text style={styles.checkboxMark}>✓</Text> : null}
-      </View>
-      <View style={styles.medTextWrap}>
-        <Text style={[styles.line, med.given && styles.lineDone]}>
-          {med.scheduledTime} · {med.name}
-          {med.dose ? ` ${med.dose}` : ''}
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
-
-function AgendaCheckRow({
-  label,
-  done,
-  href,
-  onToggle,
-}: {
-  label: string;
-  done: boolean;
-  href?: string;
-  onToggle: () => void;
-}) {
-  const labelEl = (
-    <Text style={[styles.line, done && styles.lineDone]}>{label}</Text>
-  );
-  return (
-    <View style={styles.medRow}>
-      <Pressable onPress={onToggle} accessibilityRole="checkbox">
-        <View style={[styles.checkbox, done && styles.checkboxOn]}>
-          {done ? <Text style={styles.checkboxMark}>✓</Text> : null}
-        </View>
-      </Pressable>
-      {href ? (
-        <Link href={href} asChild>
-          <Pressable style={styles.medTextWrap}>{labelEl}</Pressable>
-        </Link>
-      ) : (
-        <View style={styles.medTextWrap}>{labelEl}</View>
-      )}
-    </View>
-  );
-}
-
-function PersonSection({
-  section,
-  agendaDone,
-  onToggleMed,
-  onToggleAgenda,
-}: {
-  section: DailyDependantSection;
-  agendaDone: Set<string>;
-  onToggleMed: (patientId: string, medicationId: string, given: boolean) => void;
-  onToggleAgenda: (itemId: string, done: boolean) => void;
-}) {
-  const hasAppt = section.appointmentsWithin72h.length > 0;
-  const hasFoi = section.overdueTasks.some((t) => t.kind === 'FOI_PENDING');
-  const handovers = section.recentHandovers ?? [];
-  const apptIds = new Set(
-    section.appointmentsWithin72h.map((a) => a.appointmentId),
-  );
-  /** Prep lives under the appointment card — don't repeat in Prompts. */
-  const promptsSansPrep = section.prompts.filter(
-    (p) =>
-      !(
-        p.kind === 'PREP_VISIT' &&
-        p.appointmentId &&
-        apptIds.has(p.appointmentId)
-      ),
-  );
-
-  return (
-    <View style={styles.card}>
-      <Text style={styles.cardTitle}>{section.dependant.nickname}</Text>
-      <Text style={styles.role}>
-        {section.dependant.displayName} · {section.dependant.city}
-      </Text>
-
-      <View style={styles.block}>
-        <Text style={styles.sectionLabel}>Medications</Text>
-        {section.medsToday.length === 0 ? (
-          <Text style={styles.meta}>None scheduled today</Text>
-        ) : (
-          section.medsToday.map((m) => (
-            <MedCheckboxRow
-              key={m.medicationId}
-              med={m}
-              onToggle={() =>
-                onToggleMed(
-                  section.dependant.patientId,
-                  m.medicationId,
-                  !m.given,
-                )
-              }
-            />
-          ))
-        )}
-      </View>
-
-      <View style={styles.block}>
-        <Text style={styles.sectionLabel}>Appointments & prep</Text>
-        {section.appointmentsWithin72h.length === 0 ? (
-          <Text style={styles.meta}>No visits in the next 72 hours</Text>
-        ) : (
-          section.appointmentsWithin72h.map((a) => {
-            const prep = section.prompts.find(
-              (p) =>
-                p.kind === 'PREP_VISIT' && p.appointmentId === a.appointmentId,
-            );
-            const prepId = prep ? `prompt-${prep.promptId}` : null;
-            return (
-              <View key={a.appointmentId} style={styles.apptBlock}>
-                <Text style={styles.line}>{a.title}</Text>
-                {a.clinicianName ? (
-                  <Text style={styles.meta}>{a.clinicianName}</Text>
-                ) : null}
-                <Text style={styles.meta}>
-                  {new Date(a.startsAt).toLocaleString('en-CA', {
-                    weekday: 'short',
-                    month: 'short',
-                    day: 'numeric',
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}
-                </Text>
-                {prep && prepId ? (
-                  <AgendaCheckRow
-                    label={prep.label}
-                    done={agendaDone.has(prepId)}
-                    href={prep.href}
-                    onToggle={() =>
-                      onToggleAgenda(prepId, !agendaDone.has(prepId))
-                    }
-                  />
-                ) : null}
-              </View>
-            );
-          })
-        )}
-      </View>
-
-      <View style={styles.block}>
-        <Text style={styles.sectionLabel}>Check-ins & follow-ups</Text>
-        {promptsSansPrep.length === 0 ? (
-          <Text style={styles.meta}>No other prompts right now</Text>
-        ) : (
-          promptsSansPrep.map((p) => {
-            const id = `prompt-${p.promptId}`;
-            return (
-              <AgendaCheckRow
-                key={p.promptId}
-                label={p.label}
-                done={agendaDone.has(id)}
-                href={p.href}
-                onToggle={() => onToggleAgenda(id, !agendaDone.has(id))}
-              />
-            );
-          })
-        )}
-      </View>
-      <View style={styles.block}>
-        <Text style={styles.sectionLabel}>To-dos</Text>
-        {section.overdueTasks.length === 0 ? (
-          <Text style={styles.meta}>All clear</Text>
-        ) : (
-          section.overdueTasks.map((t) => {
-            const id = `task-${t.taskId}`;
-            return (
-              <AgendaCheckRow
-                key={t.taskId}
-                label={`${t.label} (${t.ageDays}d)`}
-                done={agendaDone.has(id)}
-                onToggle={() => onToggleAgenda(id, !agendaDone.has(id))}
-              />
-            );
-          })
-        )}
-      </View>
-
-      {handovers.length > 0 ? (
-        <View style={styles.block}>
-          <Text style={styles.sectionLabel}>Last shift handover</Text>
-          {handovers.map((h) => (
-            <View key={h.handoverId} style={styles.apptBlock}>
-              <Text style={styles.line}>
-                {h.performerLabel} · meds{' '}
-                {h.medsVerified ? 'verified' : 'not verified'}
-              </Text>
-              <Text style={styles.meta}>{h.intakeSummary}</Text>
-              <Text style={styles.meta}>{h.moodBehaviorSummary}</Text>
-              {h.tellTheFamily ? (
-                <Text style={styles.alert}>Family: {h.tellTheFamily}</Text>
-              ) : null}
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      <View style={styles.actions}>
-        {hasAppt ? (
-          <Link
-            href={{
-              pathname: `/patient/${section.dependant.patientId}/sbarExport`,
-              params: {
-                appointmentId: section.appointmentsWithin72h[0]?.appointmentId,
-              },
-            }}
-            asChild
-          >
-            <Pressable style={styles.actionBtn}>
-              <Text style={styles.actionText}>Export Visit SBAR</Text>
-            </Pressable>
-          </Link>
-        ) : null}
-        {hasFoi ? (
-          <Link
-            href={`/patient/${section.dependant.patientId}/foiStatus`}
-            asChild
-          >
-            <Pressable style={styles.actionBtn}>
-              <Text style={styles.actionText}>Review FOI Status</Text>
-            </Pressable>
-          </Link>
-        ) : null}
-        <Link href={`/patient/${section.dependant.patientId}`} asChild>
-          <Pressable style={styles.actionBtnSecondary}>
-            <Text style={styles.actionTextSecondary}>Open care hub</Text>
-          </Pressable>
-        </Link>
-      </View>
-    </View>
-  );
-}
-
+/**
+ * Household Today — composed of the same PersonDayChecklist modules used on
+ * each care hub (ticks sync via med doses + agenda marks).
+ */
 export default function DailyDigestScreen() {
   const params = useLocalSearchParams<{ caregiverId?: string }>();
   const caregiverId = params.caregiverId || DEMO_CAREGIVER_ID;
@@ -284,6 +48,10 @@ export default function DailyDigestScreen() {
   const [agendaDone, setAgendaDone] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [digestAlertsOn, setDigestAlertsOn] = useState(
+    hasDigestNotificationConsent(),
+  );
+  const [alertBusy, setAlertBusy] = useState(false);
 
   const refreshQuiet = useCallback(async () => {
     const dateKey = localDateKey();
@@ -311,16 +79,43 @@ export default function DailyDigestScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      setDigestAlertsOn(hasDigestNotificationConsent());
       void load();
     }, [load]),
   );
+
+  async function toggleDigestAlerts() {
+    if (Platform.OS === 'web') {
+      Alert.alert(
+        'Phone alerts only',
+        'Morning and Sunday digests schedule on the phone. Open this screen in Expo Go or a native build to opt in.',
+      );
+      return;
+    }
+    setAlertBusy(true);
+    try {
+      if (digestAlertsOn) {
+        await disableDigestNotifications();
+        setDigestAlertsOn(false);
+      } else {
+        await enableDigestNotifications(caregiverId);
+        setDigestAlertsOn(true);
+      }
+    } catch (err) {
+      Alert.alert(
+        'Could not update alerts',
+        err instanceof Error ? err.message : 'Check notification permissions',
+      );
+    } finally {
+      setAlertBusy(false);
+    }
+  }
 
   async function toggleMed(
     patientId: string,
     medicationId: string,
     given: boolean,
   ) {
-    // Optimistic — avoid full-page busy reload (scroll jump).
     setDigest((prev) => {
       if (!prev) return prev;
       return {
@@ -344,11 +139,10 @@ export default function DailyDigestScreen() {
         dateKey: localDateKey(),
         given,
       });
-      await refreshQuiet();
     } catch (err) {
       Alert.alert(
-        'Could not save',
-        err instanceof Error ? err.message : 'Med mark failed',
+        'Could not save med mark',
+        err instanceof Error ? err.message : 'Retry',
       );
       await refreshQuiet();
     }
@@ -367,11 +161,10 @@ export default function DailyDigestScreen() {
         dateKey: localDateKey(),
         done,
       });
-      await refreshQuiet();
     } catch (err) {
       Alert.alert(
-        'Could not save',
-        err instanceof Error ? err.message : 'Checklist update failed',
+        'Could not save to-do',
+        err instanceof Error ? err.message : 'Retry',
       );
       await refreshQuiet();
     }
@@ -380,7 +173,7 @@ export default function DailyDigestScreen() {
   if (busy) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color="#0f3d3e" />
+        <ActivityIndicator color={colors.brand} />
         <Text style={styles.meta}>Compiling morning status…</Text>
       </View>
     );
@@ -389,7 +182,7 @@ export default function DailyDigestScreen() {
   if (error || !digest) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.heading}>Daily Morning Status</Text>
+        <Text style={styles.heading}>Today</Text>
         <Text style={styles.meta}>{error ?? 'No digest available'}</Text>
         <Pressable style={styles.primaryBtn} onPress={load}>
           <Text style={styles.primaryBtnText}>Retry</Text>
@@ -400,9 +193,27 @@ export default function DailyDigestScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.kicker}>Feeds Home → Today</Text>
-      <Text style={styles.heading}>Daily Morning Status</Text>
+      <Text style={styles.kicker}>Same checklists as each care hub</Text>
+      <Text style={styles.heading}>Today</Text>
       <Text style={styles.lede}>{digest.headline}</Text>
+
+      <Pressable
+        style={[styles.linkBtn, alertBusy && styles.linkBtnDisabled]}
+        disabled={alertBusy}
+        onPress={() => void toggleDigestAlerts()}
+        accessibilityRole="button"
+        accessibilityLabel={
+          digestAlertsOn
+            ? 'Turn off morning and Sunday digest alerts'
+            : 'Enable morning and Sunday digest alerts'
+        }
+      >
+        <Text style={styles.linkBtnText}>
+          {digestAlertsOn
+            ? 'Digest alerts on · tap to turn off'
+            : 'Enable 07:00 + Sunday digest alerts'}
+        </Text>
+      </Pressable>
 
       {impact && impact.counts.length > 0 ? (
         <View style={styles.card}>
@@ -422,19 +233,14 @@ export default function DailyDigestScreen() {
         <Text style={styles.summaryChip}>{digest.totalOverdue} overdue</Text>
       </View>
 
-      <Link href="/" asChild>
-        <Pressable style={styles.linkBtn}>
-          <Text style={styles.linkBtnText}>← Back to home</Text>
-        </Pressable>
-      </Link>
       <Link href="/digest/weekly" asChild>
         <Pressable style={styles.linkBtn}>
-          <Text style={styles.linkBtnText}>Open Weekly Overview →</Text>
+          <Text style={styles.linkBtnText}>Open My Week →</Text>
         </Pressable>
       </Link>
 
       {digest.sections.map((section) => (
-        <PersonSection
+        <PersonDayChecklist
           key={section.dependant.patientId}
           section={section}
           agendaDone={agendaDone}
@@ -458,100 +264,48 @@ const styles = StyleSheet.create({
   kicker: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#5a7374',
+    color: colors.inkMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  heading: { fontSize: 24, fontWeight: '700', color: '#0f3d3e' },
-  lede: { fontSize: 15, color: '#355556', lineHeight: 21 },
-  meta: { fontSize: 13, color: '#5a7374' },
+  heading: { fontSize: 24, fontWeight: '700', color: colors.ink },
+  lede: { fontSize: 15, color: colors.inkSecondary, lineHeight: 21 },
+  meta: { fontSize: 13, color: colors.inkMuted },
+  line: { fontSize: 15, color: colors.ink, lineHeight: 21 },
   summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   summaryChip: {
-    backgroundColor: '#e7f1f1',
-    color: '#0f3d3e',
+    backgroundColor: colors.brandSoft,
+    color: colors.ink,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: radius.sm,
     fontWeight: '600',
     overflow: 'hidden',
   },
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
     paddingVertical: 12,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: '#d5e2e2',
+    borderColor: colors.border,
     gap: 4,
-  },
-  cardTitle: { fontSize: 17, fontWeight: '700', color: '#143536' },
-  role: {
-    fontSize: 11,
-    color: '#5a7374',
-    marginBottom: 2,
-  },
-  block: {
-    marginTop: 6,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: '#e7f1f1',
-    gap: 2,
   },
   sectionLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#5a7374',
+    color: colors.inkMuted,
     textTransform: 'uppercase',
     marginBottom: 4,
   },
-  medRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    paddingVertical: 6,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: '#0f3d3e',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  checkboxOn: { backgroundColor: '#0f3d3e' },
-  checkboxMark: { color: '#f4f7f5', fontSize: 13, fontWeight: '700' },
-  medTextWrap: { flex: 1 },
-  line: { fontSize: 15, color: '#143536', lineHeight: 21 },
-  lineDone: { color: '#5a7374', textDecorationLine: 'line-through' },
-  alert: { fontSize: 14, color: '#6b4f1d', marginTop: 2 },
-  overdue: { fontSize: 14, color: '#8a2b1e', lineHeight: 20 },
-  prompt: { fontSize: 14, color: '#1d5c5e', lineHeight: 20 },
-  apptBlock: { marginBottom: 4 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  actionBtn: {
-    backgroundColor: '#0f3d3e',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  actionText: { color: '#f4f7f5', fontWeight: '600', fontSize: 13 },
-  actionBtnSecondary: {
-    borderWidth: 1,
-    borderColor: '#0f3d3e',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  actionTextSecondary: { color: '#0f3d3e', fontWeight: '600', fontSize: 13 },
   primaryBtn: {
-    backgroundColor: '#0f3d3e',
-    borderRadius: 10,
+    backgroundColor: colors.brand,
+    borderRadius: radius.md,
     paddingVertical: 12,
     paddingHorizontal: 18,
   },
-  primaryBtnText: { color: '#f4f7f5', fontWeight: '700' },
+  primaryBtnText: { color: colors.onBrand, fontWeight: '700' },
   linkBtn: { paddingVertical: 2 },
-  linkBtnText: { color: '#1d5c5e', fontWeight: '600' },
+  linkBtnDisabled: { opacity: 0.5 },
+  linkBtnText: { color: colors.brandMuted, fontWeight: '600' },
 });

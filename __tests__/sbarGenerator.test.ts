@@ -10,6 +10,14 @@ jest.mock('../db/medicalEvents', () => ({
   getMedicalEventById: jest.fn(async () => null),
 }));
 
+jest.mock('../db/visitIdentity', () => ({
+  getVisitIdentity: jest.fn(async () => null),
+}));
+
+jest.mock('../db/patientStory', () => ({
+  getPatientStory: jest.fn(async () => null),
+}));
+
 import { compileSBAR } from '../services/sbarEngine';
 import { generateSBARPDF } from '../services/sbarGenerator';
 

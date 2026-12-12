@@ -1,5 +1,6 @@
 import {
   SAMD_SYSTEM_PROMPT,
+  assertLocalOnlyLlmHost,
   buildOllamaChatPayload,
   queryLocalLLM,
   resolveOllamaBaseUrl,
@@ -50,6 +51,25 @@ describe('localAIClient', () => {
       'http://localhost:11434/api/chat',
       expect.objectContaining({ method: 'POST' }),
     );
+  });
+
+  it('allows loopback and private LAN LLM hosts; refuses public cloud', () => {
+    expect(() => assertLocalOnlyLlmHost('http://localhost:11434')).not.toThrow();
+    expect(() =>
+      assertLocalOnlyLlmHost('http://192.168.1.20:11434'),
+    ).not.toThrow();
+    expect(() => assertLocalOnlyLlmHost('https://api.openai.com')).toThrow(
+      /private LAN|localhost/i,
+    );
+  });
+
+  it('falls back offline when a public remote host is configured', async () => {
+    const result = await queryLocalLLM('Summarize', 'eGFR 55', {
+      hostUrl: 'https://evil.example/ollama',
+      allowOfflineFallback: true,
+      fetchImpl: jest.fn() as unknown as typeof fetch,
+    });
+    expect(result.source).toBe('offline-fallback');
   });
 
   it('falls back to a SaMD-safe offline reply when Ollama is down', async () => {

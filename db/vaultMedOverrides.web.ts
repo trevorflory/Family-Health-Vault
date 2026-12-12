@@ -1,14 +1,20 @@
+/**
+ * Web medication overrides — localStorage + vault host push.
+ */
+
 import type { MedicationRecord } from '../types/triage811';
 import {
-  loadSessionMap,
-  persistSessionMap,
-} from './webSessionMap';
+  clearWebLocalMap,
+  loadWebLocalMap,
+  persistWebLocalMap,
+  scheduleVaultHostPushFromStore,
+} from './webLocalMap';
 
 const STORAGE_KEY = 'healthcare.web.vaultMedOverrides.v1';
-const memoryStore = loadSessionMap<MedicationRecord[]>(STORAGE_KEY);
+const memoryStore = loadWebLocalMap<MedicationRecord[]>(STORAGE_KEY);
 
 function persist(): void {
-  persistSessionMap(STORAGE_KEY, memoryStore);
+  persistWebLocalMap(STORAGE_KEY, memoryStore);
 }
 
 export async function getVaultMedOverrides(
@@ -33,9 +39,16 @@ export async function setVaultMedOverrides(
       .filter((m) => m.name.length > 0),
   );
   persist();
+  scheduleVaultHostPushFromStore();
 }
 
 export async function clearVaultMedOverrides(patientId: string): Promise<void> {
   memoryStore.delete(patientId);
   persist();
+  scheduleVaultHostPushFromStore();
+}
+
+export function __resetVaultMedOverridesForTests(): void {
+  memoryStore.clear();
+  clearWebLocalMap(STORAGE_KEY);
 }

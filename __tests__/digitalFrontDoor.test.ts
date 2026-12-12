@@ -4,6 +4,15 @@ jest.mock('../db/medicalEvents', () => ({
   getMedicalEventById: jest.fn(async () => null),
   findMedicalEventByExternalId: jest.fn(async () => null),
 }));
+jest.mock('../db/patientStory', () => ({
+  getPatientStory: jest.fn(async () => null),
+}));
+jest.mock('../db/visitGoals', () => ({
+  getVisitGoals: jest.fn(async () => null),
+}));
+jest.mock('../db/visitIdentity', () => ({
+  getVisitIdentity: jest.fn(async () => null),
+}));
 
 import { compileBiomarkerTrends } from '../services/biomarkerTrends';
 import { resolveLabCode } from '../services/labCodes';
@@ -113,6 +122,8 @@ describe('digital front door Phase A/B/C helpers', () => {
     const egfr = series.find((s) => s.code === 'EGFR');
     expect(egfr?.points[0]?.value).toBe(55);
     expect(egfr?.loinc).toBe('33914-3');
+    expect(egfr?.latestFlag).toBeDefined();
+    expect(egfr?.typicalRef?.label).toMatch(/60/);
   });
 
   it('folds PORTAL_SCREENSHOT labs into SBAR background', () => {

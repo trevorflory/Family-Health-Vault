@@ -125,7 +125,9 @@ export default function PortalSyncScreen() {
         <Text style={styles.heading}>Where are the records from?</Text>
         <Text style={styles.lede}>
           Pick a province or territory. You will get a short export playbook,
-          optional sample sync, and FOI fallback — SMART is not public.
+          optional sample sync, and FOI fallback — SMART is not public. For your
+          own MySask export, use FILE_IMPORT and keep files in a private
+          dogfood/ folder (never commit PHI).
         </Text>
 
         <TextInput

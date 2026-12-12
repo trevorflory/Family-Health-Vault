@@ -30,10 +30,36 @@ npm run web
 
 Open **[http://127.0.0.1:43127](http://127.0.0.1:43127)** in your browser.
 
+### Review on laptop / phone (same Wi‑Fi as this PC)
+
+```bash
+npm run web
+```
+
+`scripts/start-web-lan.js` sets `REACT_NATIVE_PACKAGER_HOSTNAME` to this PC’s
+**Wi‑Fi** IPv4 (not the WSL `172.29.x` address).
+
+| Surface | URL |
+| --- | --- |
+| This PC | http://127.0.0.1:43127/qa-links |
+| Laptop / phone browser | http://\<wifi-ip\>:43127/qa-links |
+| Expo Go | exp://\<wifi-ip\>:43127 |
+
+**If you run Metro inside WSL**, also once as Admin on Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\wsl-portproxy-43127.ps1
+powershell -ExecutionPolicy Bypass -File scripts\open-lan-firewall.ps1
+```
+
+The `libnspr4.so` / React Native DevTools message in WSL is optional noise — web
+still starts. To silence: `sudo apt install -y libnspr4`.
+
 Other scripts:
 
 ```bash
-npm start          # Expo dev server (scan QR with Expo Go, or press `w` for web)
+npm start          # Expo (QR for Expo Go); press `w` for web
+npm run start:lan  # Expo Go over LAN
 npm test           # Unit / smoke tests
 npm run typecheck
 npm run web:clear  # Web with Metro cache cleared (use if UI looks stale)

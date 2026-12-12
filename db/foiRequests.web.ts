@@ -1,23 +1,24 @@
+/**
+ * Web FOI persistence — localStorage + vault host push for multi-device dogfood.
+ */
+
 import type {
   FOIRequestPayload,
   FOIRequestRecord,
   FOIRequestStatus,
 } from '../types/foiPayload';
 import {
-  clearSessionMap,
-  loadSessionMap,
-  persistSessionMap,
-} from './webSessionMap';
+  clearWebLocalMap,
+  loadWebLocalMap,
+  persistWebLocalMap,
+  scheduleVaultHostPushFromStore,
+} from './webLocalMap';
 
-/**
- * Web demo persistence for FOI requests (sessionStorage-backed).
- * Avoids expo-sqlite / wa-sqlite.wasm under Metro web.
- */
 const STORAGE_KEY = 'healthcare.web.foiRequests.v1';
-const memoryStore = loadSessionMap<FOIRequestRecord>(STORAGE_KEY);
+const memoryStore = loadWebLocalMap<FOIRequestRecord>(STORAGE_KEY);
 
 function persist(): void {
-  persistSessionMap(STORAGE_KEY, memoryStore);
+  persistWebLocalMap(STORAGE_KEY, memoryStore);
 }
 
 function newId(): string {
@@ -53,6 +54,7 @@ export async function saveFOIRequest(
 
   memoryStore.set(id, record);
   persist();
+  scheduleVaultHostPushFromStore();
   return record;
 }
 
@@ -64,14 +66,19 @@ export async function listFOIRequestsForPatient(
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
+export async function listAllFOIRequests(): Promise<FOIRequestRecord[]> {
+  return [...memoryStore.values()].sort((a, b) =>
+    b.updatedAt.localeCompare(a.updatedAt),
+  );
+}
+
 export async function getFOIRequestById(
   id: string,
 ): Promise<FOIRequestRecord | null> {
   return memoryStore.get(id) ?? null;
 }
 
-/** Test helper — clears in-memory FOI rows. */
 export function __resetFOIDbForTests(): void {
   memoryStore.clear();
-  clearSessionMap(STORAGE_KEY);
+  clearWebLocalMap(STORAGE_KEY);
 }

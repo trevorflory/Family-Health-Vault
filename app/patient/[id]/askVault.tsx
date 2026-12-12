@@ -11,6 +11,8 @@ import {
   View,
 } from 'react-native';
 import { listMedicalEventsForPatient } from '../../../db/medicalEvents';
+import { getPatientStory } from '../../../db/patientStory';
+import { getVisitIdentity } from '../../../db/visitIdentity';
 import { DEMO_CAREGIVER_ID } from '../../../data/caregiverHousehold';
 import {
   askMyVault,
@@ -35,10 +37,16 @@ export default function AskVaultScreen() {
     if (!patientId || !question.trim()) return;
     setBusy(true);
     try {
-      const events = await listMedicalEventsForPatient(patientId);
+      const [events, identity, story] = await Promise.all([
+        listMedicalEventsForPatient(patientId),
+        getVisitIdentity(patientId),
+        getPatientStory(patientId),
+      ]);
       const result = await askMyVault({
         question: question.trim(),
         events,
+        identity,
+        story,
         proxy: {
           actorId: DEMO_CAREGIVER_ID,
           patientId,

@@ -11,7 +11,7 @@ export interface FamilyFeedCacheEntry {
     summary_non_phi: string;
     occurred_at: string;
   }>;
-  plan: 'FREE_FEED' | 'WALLET_PRO';
+  plan: 'FREE_FEED' | 'WALLET_PRO' | 'TRIAL';
 }
 
 const cache = new Map<string, FamilyFeedCacheEntry>();

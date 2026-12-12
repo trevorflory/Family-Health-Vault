@@ -8,6 +8,7 @@ import type {
   VitalTrendPoint,
   WeeklyScheduleItem,
 } from '../types/digest';
+import { getProfileOverrideSync } from '../db/profileOverrides';
 
 export interface HouseholdDependantSchedule {
   dependant: DigestDependantRef;
@@ -599,5 +600,64 @@ export function getHousehold(
   caregiverId: string,
   now: Date = new Date(),
 ): CaregiverHousehold | undefined {
-  return buildHouseholdForNow(now, caregiverId);
+  const built = buildHouseholdForNow(now, caregiverId);
+  if (!built) return undefined;
+  return applyLocalFamilyOverrides(built);
+}
+
+/**
+ * Apply local Profile overrides so demo slots can mimic a real family
+ * (nickname on tiles, age/city, hide unused people). Rewrites todo labels
+ * that embed the old nickname.
+ */
+function applyLocalFamilyOverrides(
+  household: CaregiverHousehold,
+): CaregiverHousehold {
+  const renames: { from: string; to: string; patientId: string }[] = [];
+  const dependants = household.dependants
+    .map((slot) => {
+      const ov = getProfileOverrideSync(slot.dependant.patientId);
+      if (!ov) return slot;
+      if (ov.hidden && slot.dependant.role !== 'self') return null;
+      const fromNick = slot.dependant.nickname;
+      const nickname = ov.nickname?.trim() || fromNick;
+      const ageYears = ov.ageYears ?? slot.dependant.ageYears;
+      const city = ov.city?.trim() || slot.dependant.city;
+      if (nickname !== fromNick) {
+        renames.push({
+          from: fromNick,
+          to: nickname,
+          patientId: slot.dependant.patientId,
+        });
+      }
+      const displayName = `${nickname} (${ageYears}) - ${city}`;
+      return {
+        ...slot,
+        dependant: {
+          ...slot.dependant,
+          nickname,
+          ageYears,
+          city,
+          displayName,
+        },
+        weekSchedule: slot.weekSchedule.map((w) => ({
+          ...w,
+          displayName:
+            w.patientId === slot.dependant.patientId ? displayName : w.displayName,
+        })),
+      };
+    })
+    .filter((s): s is HouseholdDependantSchedule => s != null);
+
+  const caregiverTodos = household.caregiverTodos.map((t) => {
+    const hit = renames.find((r) => r.patientId === t.patientId);
+    if (!hit) return t;
+    const re = new RegExp(
+      hit.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      'g',
+    );
+    return { ...t, label: t.label.replace(re, hit.to) };
+  });
+
+  return { ...household, dependants, caregiverTodos };
 }
