@@ -83,6 +83,40 @@ export async function deleteAppointment(appointmentId: string): Promise<void> {
   scheduleVaultHostPushFromStore();
 }
 
+/**
+ * Apply a tombstone received via vault-pack sync (last-writer-wins,
+ * patient-scoped). Returns false when the local row is newer or belongs
+ * to a different patient.
+ */
+export async function applyAppointmentTombstone(tombstone: {
+  appointmentId: string;
+  patientId: string;
+  deletedAt: string;
+}): Promise<boolean> {
+  const existing = memoryStore.get(tombstone.appointmentId);
+  if (existing) {
+    if (
+      tombstone.patientId &&
+      existing.patientId &&
+      existing.patientId !== tombstone.patientId
+    ) {
+      return false;
+    }
+    if (existing.updatedAt > tombstone.deletedAt) {
+      return false;
+    }
+  }
+  memoryStore.delete(tombstone.appointmentId);
+  tombstoneStore.set(tombstone.appointmentId, {
+    appointmentId: tombstone.appointmentId,
+    patientId: tombstone.patientId || existing?.patientId || '',
+    deletedAt: tombstone.deletedAt,
+  });
+  persist();
+  scheduleVaultHostPushFromStore();
+  return true;
+}
+
 export async function listAppointmentTombstones(): Promise<
   Array<{ appointmentId: string; patientId: string; deletedAt: string }>
 > {

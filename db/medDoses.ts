@@ -73,6 +73,14 @@ export async function markMedDosesGiven(input: {
       dateKey: input.dateKey,
       markedAt,
     };
+    // A newer clear wins over a stale dose mark arriving via sync.
+    const tombstone = await db.getFirstAsync<{ clearedAt: string }>(
+      `SELECT clearedAt FROM MedDoseTombstones WHERE id = ?`,
+      [id],
+    );
+    if (tombstone && tombstone.clearedAt > markedAt) {
+      continue;
+    }
     await db.runAsync(
       `INSERT OR REPLACE INTO MedDoseMarks
         (id, patientId, medicationId, dateKey, markedAt)
@@ -133,6 +141,7 @@ export async function clearMedDoseGiven(
   patientId: string,
   medicationId: string,
   dateKey: string,
+  clearedAt?: string,
 ): Promise<void> {
   await ensureTable();
   const db = await getHealthcareDb();
@@ -141,19 +150,55 @@ export async function clearMedDoseGiven(
   await db.runAsync(
     `INSERT OR REPLACE INTO MedDoseTombstones
       (id, patientId, medicationId, dateKey, clearedAt) VALUES (?, ?, ?, ?, ?)`,
-    [id, patientId, medicationId, dateKey, new Date().toISOString()],
+    [id, patientId, medicationId, dateKey, clearedAt ?? new Date().toISOString()],
   );
 }
 
+/**
+ * Apply a cleared dose mark received via vault-pack sync
+ * (last-writer-wins). Skipped when the local mark is newer than the clear.
+ */
+export async function applyMedDoseClearedMark(
+  cleared: MedDoseClearedMark,
+): Promise<boolean> {
+  await ensureTable();
+  const db = await getHealthcareDb();
+  const id = markId(cleared.patientId, cleared.medicationId, cleared.dateKey);
+  const existing = await db.getFirstAsync<{ markedAt: string }>(
+    `SELECT markedAt FROM MedDoseMarks WHERE id = ?`,
+    [id],
+  );
+  if (existing && existing.markedAt > cleared.clearedAt) {
+    return false;
+  }
+  const tombstone = await db.getFirstAsync<{ clearedAt: string }>(
+    `SELECT clearedAt FROM MedDoseTombstones WHERE id = ?`,
+    [id],
+  );
+  if (tombstone && tombstone.clearedAt >= cleared.clearedAt) {
+    return true;
+  }
+  await clearMedDoseGiven(
+    cleared.patientId,
+    cleared.medicationId,
+    cleared.dateKey,
+    cleared.clearedAt,
+  );
+  return true;
+}
+
 export async function listMedDoseMarksCleared(
-  dateKey: string,
+  sinceISO?: string,
 ): Promise<MedDoseClearedMark[]> {
   await ensureTable();
   const db = await getHealthcareDb();
   return db.getAllAsync<MedDoseClearedMark>(
-    `SELECT patientId, medicationId, dateKey, clearedAt
-     FROM MedDoseTombstones WHERE dateKey = ?`,
-    [dateKey],
+    sinceISO
+      ? `SELECT patientId, medicationId, dateKey, clearedAt
+         FROM MedDoseTombstones WHERE clearedAt >= ?`
+      : `SELECT patientId, medicationId, dateKey, clearedAt
+         FROM MedDoseTombstones`,
+    sinceISO ? [sinceISO] : [],
   );
 }
 

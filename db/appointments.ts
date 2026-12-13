@@ -123,25 +123,75 @@ export async function listAppointmentsForPatient(
   return rows.map(rowToAppointment);
 }
 
-export async function deleteAppointment(appointmentId: string): Promise<void> {
-  await ensureTable();
+async function recordAppointmentTombstone(
+  appointmentId: string,
+  patientId: string,
+  deletedAt: string,
+): Promise<void> {
   const db = await getHealthcareDb();
-  const existing = await db.getFirstAsync<{ patientId: string }>(
-    `SELECT patientId FROM Appointments WHERE appointmentId = ?`,
-    [appointmentId],
-  );
-  await db.runAsync(`DELETE FROM Appointments WHERE appointmentId = ?`, [
-    appointmentId,
-  ]);
   await db.runAsync(
     `INSERT OR REPLACE INTO AppointmentTombstones
       (appointmentId, patientId, deletedAt) VALUES (?, ?, ?)`,
-    [
-      appointmentId,
-      existing?.patientId ?? '',
-      new Date().toISOString(),
-    ],
+    [appointmentId, patientId, deletedAt],
   );
+}
+
+export async function deleteAppointment(appointmentId: string): Promise<void> {
+  await ensureTable();
+  const db = await getHealthcareDb();
+  const existing = await db.getFirstAsync<{
+    patientId: string;
+  }>(`SELECT patientId FROM Appointments WHERE appointmentId = ?`, [
+    appointmentId,
+  ]);
+  await db.runAsync(`DELETE FROM Appointments WHERE appointmentId = ?`, [
+    appointmentId,
+  ]);
+  await recordAppointmentTombstone(
+    appointmentId,
+    existing?.patientId ?? '',
+    new Date().toISOString(),
+  );
+}
+
+/**
+ * Apply a tombstone received via vault-pack sync.
+ * Last-writer-wins: skipped when the local row is newer than the deletion,
+ * or when the tombstone names a different patient than the local row.
+ */
+export async function applyAppointmentTombstone(
+  tombstone: AppointmentTombstone,
+): Promise<boolean> {
+  await ensureTable();
+  const db = await getHealthcareDb();
+  const existing = await db.getFirstAsync<{
+    patientId: string;
+    updatedAt: string;
+  }>(
+    `SELECT patientId, updatedAt FROM Appointments WHERE appointmentId = ?`,
+    [tombstone.appointmentId],
+  );
+  if (existing) {
+    if (
+      tombstone.patientId &&
+      existing.patientId &&
+      existing.patientId !== tombstone.patientId
+    ) {
+      return false;
+    }
+    if (existing.updatedAt > tombstone.deletedAt) {
+      return false;
+    }
+  }
+  await db.runAsync(`DELETE FROM Appointments WHERE appointmentId = ?`, [
+    tombstone.appointmentId,
+  ]);
+  await recordAppointmentTombstone(
+    tombstone.appointmentId,
+    tombstone.patientId || existing?.patientId || '',
+    tombstone.deletedAt,
+  );
+  return true;
 }
 
 export async function clearAppointmentTombstone(
