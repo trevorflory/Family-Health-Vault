@@ -31,9 +31,23 @@ CREATE INDEX IF NOT EXISTS idx_appointments_starts
   ON Appointments(startsAt);
 `;
 
+const APPOINTMENT_TOMBSTONES_DDL = `
+CREATE TABLE IF NOT EXISTS AppointmentTombstones (
+  appointmentId TEXT PRIMARY KEY NOT NULL,
+  patientId TEXT NOT NULL,
+  deletedAt TEXT NOT NULL
+);
+`;
+
 async function ensureTable(): Promise<void> {
   const db = await getHealthcareDb();
-  await db.execAsync(APPOINTMENTS_DDL);
+  await db.execAsync(`${APPOINTMENTS_DDL}\n${APPOINTMENT_TOMBSTONES_DDL}`);
+}
+
+export interface AppointmentTombstone {
+  appointmentId: string;
+  patientId: string;
+  deletedAt: string;
 }
 
 function rowToAppointment(row: AppointmentRecord): DigestAppointment {
@@ -77,6 +91,10 @@ export async function upsertAppointment(
       updatedAt,
     ],
   );
+  await db.runAsync(
+    `DELETE FROM AppointmentTombstones WHERE appointmentId = ?`,
+    [appointment.appointmentId],
+  );
   return { ...appointment, source };
 }
 
@@ -108,9 +126,43 @@ export async function listAppointmentsForPatient(
 export async function deleteAppointment(appointmentId: string): Promise<void> {
   await ensureTable();
   const db = await getHealthcareDb();
+  const existing = await db.getFirstAsync<{ patientId: string }>(
+    `SELECT patientId FROM Appointments WHERE appointmentId = ?`,
+    [appointmentId],
+  );
   await db.runAsync(`DELETE FROM Appointments WHERE appointmentId = ?`, [
     appointmentId,
   ]);
+  await db.runAsync(
+    `INSERT OR REPLACE INTO AppointmentTombstones
+      (appointmentId, patientId, deletedAt) VALUES (?, ?, ?)`,
+    [
+      appointmentId,
+      existing?.patientId ?? '',
+      new Date().toISOString(),
+    ],
+  );
+}
+
+export async function clearAppointmentTombstone(
+  appointmentId: string,
+): Promise<void> {
+  await ensureTable();
+  const db = await getHealthcareDb();
+  await db.runAsync(
+    `DELETE FROM AppointmentTombstones WHERE appointmentId = ?`,
+    [appointmentId],
+  );
+}
+
+export async function listAppointmentTombstones(): Promise<
+  AppointmentTombstone[]
+> {
+  await ensureTable();
+  const db = await getHealthcareDb();
+  return db.getAllAsync<AppointmentTombstone>(
+    `SELECT appointmentId, patientId, deletedAt FROM AppointmentTombstones`,
+  );
 }
 
 export function __resetAppointmentsForTests(): void {

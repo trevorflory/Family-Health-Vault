@@ -47,6 +47,7 @@ export default function PrescriptionsScreen() {
   const [rows, setRows] = useState<EditableMed[]>([]);
   const [saving, setSaving] = useState(false);
   const [searchKey, setSearchKey] = useState<string | null>(null);
+  const [armedKey, setArmedKey] = useState<string | null>(null);
   const [drugQuery, setDrugQuery] = useState('');
   const [drugHits, setDrugHits] = useState<DrugProductHit[]>([]);
   const [searching, setSearching] = useState(false);
@@ -67,7 +68,7 @@ export default function PrescriptionsScreen() {
   }, [load]);
 
   useEffect(() => {
-    if (!searchKey || drugQuery.trim().length < 2) {
+    if (!searchKey || armedKey !== searchKey || drugQuery.trim().length < 2) {
       setDrugHits([]);
       return;
     }
@@ -87,7 +88,7 @@ export default function PrescriptionsScreen() {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [drugQuery, searchKey]);
+  }, [drugQuery, searchKey, armedKey]);
 
   const notices = useMemo(
     () => educationalInteractionNotices(rows.map((r) => r.name)),
@@ -107,6 +108,7 @@ export default function PrescriptionsScreen() {
       { key, name: '', dose: '', frequency: 'Once daily' },
     ]);
     setSearchKey(key);
+    setArmedKey(null);
     setDrugQuery('');
   }
 
@@ -170,11 +172,13 @@ export default function PrescriptionsScreen() {
               onChangeText={(name) => {
                 updateRow(row.key, { name });
                 setSearchKey(row.key);
+                setArmedKey(row.key);
                 setDrugQuery(name);
               }}
               onFocus={() => {
                 setSearchKey(row.key);
-                setDrugQuery(row.name);
+                setArmedKey(null);
+                setDrugQuery('');
               }}
               placeholder="Search Canadian drug name"
               placeholderTextColor="#8aa0a1"

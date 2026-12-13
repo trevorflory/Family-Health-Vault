@@ -876,12 +876,19 @@ export async function runCompetitiveRoadmapDogfood(options?: {
   const events = await listMedicalEventsForPatient(patientId);
   const series = compileBiomarkerTrends(events);
 
-  const { grantConsent } = await import('../db/consentRegistry');
+  const { grantConsent, revokeConsent } = await import(
+    '../db/consentRegistry'
+  );
   const { hasDigestNotificationConsent } = await import(
     '../services/digestNotificationConsent'
   );
+  const consentWasGranted = hasDigestNotificationConsent();
   grantConsent('DIGEST_NOTIFICATIONS');
   const digestAlertsConsented = hasDigestNotificationConsent();
+  // Sandbox must not leave live notification consent armed for the caregiver.
+  if (!consentWasGranted) {
+    revokeConsent('DIGEST_NOTIFICATIONS');
+  }
 
   const sbar = await runDadSbarSandbox({ now });
 

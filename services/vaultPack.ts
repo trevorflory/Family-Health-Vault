@@ -15,7 +15,9 @@ import type { DigestAppointment } from '../types/digest';
 import type { FOIRequestRecord } from '../types/foiPayload';
 import type { MedicationRecord } from '../types/triage811';
 import type { ProfileOverride } from '../db/profileOverrides';
-import type { MedDoseMark } from '../db/medDoses';
+import type { MedDoseClearedMark, MedDoseMark } from '../db/medDoses';
+import type { AppointmentTombstone } from '../db/appointments';
+import type { AgendaClearedMark } from '../db/agendaMarks';
 import type { VisitGoalDraft } from '../db/visitGoals';
 import type { WearableDailyAggregate } from './wearables/retentionPolicy';
 import {
@@ -61,6 +63,10 @@ export interface VaultPackV1 {
    * Import always applies when present.
    */
   visitGoals?: VisitGoalDraft[];
+  /** Deletion markers — applied on import so removes propagate. */
+  appointmentTombstones?: AppointmentTombstone[];
+  agendaClearedToday?: AgendaClearedMark[];
+  medDoseClearedToday?: MedDoseClearedMark[];
 }
 
 function localDateKey(d = new Date()): string {
@@ -123,6 +129,15 @@ export function parseVaultPack(raw: unknown): VaultPackV1 | null {
       : [],
     medicalEvents: Array.isArray(o.medicalEvents) ? o.medicalEvents : [],
     visitGoals: Array.isArray(o.visitGoals) ? o.visitGoals : undefined,
+    appointmentTombstones: Array.isArray(o.appointmentTombstones)
+      ? o.appointmentTombstones
+      : undefined,
+    agendaClearedToday: Array.isArray(o.agendaClearedToday)
+      ? o.agendaClearedToday
+      : undefined,
+    medDoseClearedToday: Array.isArray(o.medDoseClearedToday)
+      ? o.medDoseClearedToday
+      : undefined,
   };
 }
 

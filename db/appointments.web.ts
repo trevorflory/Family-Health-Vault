@@ -16,10 +16,17 @@ interface AppointmentRow extends DigestAppointment {
 }
 
 const STORAGE_KEY = 'healthcare.web.appointments.v1';
+const TOMBSTONE_KEY = 'healthcare.web.appointmentTombstones.v1';
 const memoryStore = loadWebLocalMap<AppointmentRow>(STORAGE_KEY);
+const tombstoneStore = loadWebLocalMap<{
+  appointmentId: string;
+  patientId: string;
+  deletedAt: string;
+}>(TOMBSTONE_KEY);
 
 function persist(): void {
   persistWebLocalMap(STORAGE_KEY, memoryStore);
+  persistWebLocalMap(TOMBSTONE_KEY, tombstoneStore);
 }
 
 export async function upsertAppointment(
@@ -35,6 +42,7 @@ export async function upsertAppointment(
     updatedAt,
   };
   memoryStore.set(appointment.appointmentId, row);
+  tombstoneStore.delete(appointment.appointmentId);
   persist();
   scheduleVaultHostPushFromStore();
   return { ...appointment, source };
@@ -64,12 +72,33 @@ export async function listAppointmentsForPatient(
 }
 
 export async function deleteAppointment(appointmentId: string): Promise<void> {
+  const existing = memoryStore.get(appointmentId);
   memoryStore.delete(appointmentId);
+  tombstoneStore.set(appointmentId, {
+    appointmentId,
+    patientId: existing?.patientId ?? '',
+    deletedAt: new Date().toISOString(),
+  });
   persist();
   scheduleVaultHostPushFromStore();
 }
 
+export async function listAppointmentTombstones(): Promise<
+  Array<{ appointmentId: string; patientId: string; deletedAt: string }>
+> {
+  return [...tombstoneStore.values()];
+}
+
+export async function clearAppointmentTombstone(
+  appointmentId: string,
+): Promise<void> {
+  tombstoneStore.delete(appointmentId);
+  persist();
+}
+
 export function __resetAppointmentsForTests(): void {
   memoryStore.clear();
+  tombstoneStore.clear();
   clearWebLocalMap(STORAGE_KEY);
+  clearWebLocalMap(TOMBSTONE_KEY);
 }

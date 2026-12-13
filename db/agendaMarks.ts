@@ -18,9 +18,26 @@ CREATE INDEX IF NOT EXISTS idx_agenda_marks_date
   ON AgendaDoneMarks(dateKey);
 `;
 
+const AGENDA_TOMBSTONES_DDL = `
+CREATE TABLE IF NOT EXISTS AgendaDoneTombstones (
+  id TEXT PRIMARY KEY NOT NULL,
+  itemId TEXT NOT NULL,
+  dateKey TEXT NOT NULL,
+  clearedAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agenda_tombstones_date
+  ON AgendaDoneTombstones(dateKey);
+`;
+
 async function ensureTable(): Promise<void> {
   const db = await getHealthcareDb();
-  await db.execAsync(AGENDA_MARKS_DDL);
+  await db.execAsync(`${AGENDA_MARKS_DDL}\n${AGENDA_TOMBSTONES_DDL}`);
+}
+
+export interface AgendaClearedMark {
+  itemId: string;
+  dateKey: string;
+  clearedAt: string;
 }
 
 function rowId(itemId: string, dateKey: string): string {
@@ -47,6 +64,10 @@ export async function markAgendaItemDone(input: {
      VALUES (?, ?, ?, ?)`,
     [row.id, row.itemId, row.dateKey, row.markedAt],
   );
+  await db.runAsync(
+    `DELETE FROM AgendaDoneTombstones WHERE id = ?`,
+    [id],
+  );
   return row;
 }
 
@@ -56,9 +77,30 @@ export async function clearAgendaItemDone(
 ): Promise<void> {
   await ensureTable();
   const db = await getHealthcareDb();
-  await db.runAsync(`DELETE FROM AgendaDoneMarks WHERE id = ?`, [
-    rowId(itemId, dateKey),
-  ]);
+  const id = rowId(itemId, dateKey);
+  await db.runAsync(`DELETE FROM AgendaDoneMarks WHERE id = ?`, [id]);
+  await db.runAsync(
+    `INSERT OR REPLACE INTO AgendaDoneTombstones
+      (id, itemId, dateKey, clearedAt) VALUES (?, ?, ?, ?)`,
+    [id, itemId, dateKey, new Date().toISOString()],
+  );
+}
+
+export async function listAgendaItemsCleared(
+  dateKey: string,
+): Promise<AgendaClearedMark[]> {
+  await ensureTable();
+  const db = await getHealthcareDb();
+  const rows = await db.getAllAsync<{
+    itemId: string;
+    dateKey: string;
+    clearedAt: string;
+  }>(
+    `SELECT itemId, dateKey, clearedAt FROM AgendaDoneTombstones
+     WHERE dateKey = ?`,
+    [dateKey],
+  );
+  return rows;
 }
 
 export async function listAgendaItemsDone(dateKey: string): Promise<string[]> {

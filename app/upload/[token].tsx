@@ -85,19 +85,21 @@ export default function CaregiverUploadDropScreen() {
         style={[styles.cta, !rawText.trim() && styles.ctaDisabled]}
         disabled={!rawText.trim()}
         onPress={() => {
-          try {
-            acceptUploadDrop({
-              tokenId: grant.tokenId,
-              fileName,
-              rawText,
-            });
-            setDone(true);
-          } catch (err) {
-            Alert.alert(
-              'Upload failed',
-              err instanceof Error ? err.message : 'Try again',
-            );
-          }
+          void (async () => {
+            try {
+              await acceptUploadDrop({
+                tokenId: grant.tokenId,
+                fileName,
+                rawText,
+              });
+              setDone(true);
+            } catch (err) {
+              Alert.alert(
+                'Upload failed',
+                err instanceof Error ? err.message : 'Try again',
+              );
+            }
+          })();
         }}
       >
         <Text style={styles.ctaText}>Submit for caregiver review</Text>
