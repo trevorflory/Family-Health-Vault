@@ -46,6 +46,7 @@ export default function ProfileEditScreen() {
   const [dob, setDob] = useState('');
   const [sex, setSex] = useState('');
   const [healthCard, setHealthCard] = useState('');
+  const [healthCardInput, setHealthCardInput] = useState('');
   const [healthProvince, setHealthProvince] = useState('SK');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -86,6 +87,7 @@ export default function ProfileEditScreen() {
     setDob(identity?.dateOfBirth ?? '');
     setSex(identity?.sex ?? base?.sex ?? '');
     setHealthCard(identity?.healthCardNumber ?? '');
+    setHealthCardInput('');
     setHealthProvince(identity?.healthCardProvince ?? 'SK');
     setPhone(identity?.phone ?? '');
     setEmail(identity?.email ?? '');
@@ -131,7 +133,7 @@ export default function ProfileEditScreen() {
         preferredName: preferredName || nickname,
         dateOfBirth: dob,
         sex,
-        healthCardNumber: healthCard,
+        healthCardNumber: healthCardInput.trim() || healthCard,
         healthCardProvince: healthProvince,
         phone,
         email,
@@ -200,10 +202,19 @@ export default function ProfileEditScreen() {
       </Text>
       <TextInput
         style={styles.input}
-        value={healthCard}
-        onChangeText={setHealthCard}
+        value={healthCardInput}
+        onChangeText={setHealthCardInput}
+        placeholder={
+          healthCard ? maskHealthCard(healthCard) : 'Health card / PHN / HSN'
+        }
+        placeholderTextColor="#8aa0a1"
         autoCapitalize="characters"
       />
+      {healthCard && !healthCardInput.trim() ? (
+        <Text style={styles.meta}>
+          Saved number kept unless you type a replacement.
+        </Text>
+      ) : null}
       <Text style={styles.label}>Health card province</Text>
       <TextInput
         style={styles.input}

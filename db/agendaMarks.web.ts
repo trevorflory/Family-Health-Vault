@@ -18,10 +18,17 @@ export interface AgendaDoneMark {
 }
 
 const STORAGE_KEY = 'healthcare.web.agendaMarks.v1';
+const TOMBSTONE_KEY = 'healthcare.web.agendaTombstones.v1';
 const memoryStore = loadWebLocalMap<AgendaDoneMark>(STORAGE_KEY);
+const tombstoneStore = loadWebLocalMap<{
+  itemId: string;
+  dateKey: string;
+  clearedAt: string;
+}>(TOMBSTONE_KEY);
 
 function persist(): void {
   persistWebLocalMap(STORAGE_KEY, memoryStore);
+  persistWebLocalMap(TOMBSTONE_KEY, tombstoneStore);
 }
 
 function rowId(itemId: string, dateKey: string): string {
@@ -42,6 +49,7 @@ export async function markAgendaItemDone(input: {
     markedAt,
   };
   memoryStore.set(id, row);
+  tombstoneStore.delete(id);
   persist();
   scheduleVaultHostPushFromStore();
   return row;
@@ -51,9 +59,21 @@ export async function clearAgendaItemDone(
   itemId: string,
   dateKey: string,
 ): Promise<void> {
-  memoryStore.delete(rowId(itemId, dateKey));
+  const id = rowId(itemId, dateKey);
+  memoryStore.delete(id);
+  tombstoneStore.set(id, {
+    itemId,
+    dateKey,
+    clearedAt: new Date().toISOString(),
+  });
   persist();
   scheduleVaultHostPushFromStore();
+}
+
+export async function listAgendaItemsCleared(
+  dateKey: string,
+): Promise<Array<{ itemId: string; dateKey: string; clearedAt: string }>> {
+  return [...tombstoneStore.values()].filter((r) => r.dateKey === dateKey);
 }
 
 export async function listAgendaItemsDone(dateKey: string): Promise<string[]> {
@@ -76,5 +96,7 @@ export async function setAgendaItemDone(input: {
 
 export function __resetAgendaMarksForTests(): void {
   memoryStore.clear();
+  tombstoneStore.clear();
   clearWebLocalMap(STORAGE_KEY);
+  clearWebLocalMap(TOMBSTONE_KEY);
 }

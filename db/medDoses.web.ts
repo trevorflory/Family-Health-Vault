@@ -20,10 +20,18 @@ export interface MedDoseMark {
 }
 
 const STORAGE_KEY = 'healthcare.web.medDoses.v1';
+const TOMBSTONE_KEY = 'healthcare.web.medDoseTombstones.v1';
 const memoryStore = loadWebLocalMap<MedDoseMark>(STORAGE_KEY);
+const tombstoneStore = loadWebLocalMap<{
+  patientId: string;
+  medicationId: string;
+  dateKey: string;
+  clearedAt: string;
+}>(TOMBSTONE_KEY);
 
 function persist(): void {
   persistWebLocalMap(STORAGE_KEY, memoryStore);
+  persistWebLocalMap(TOMBSTONE_KEY, tombstoneStore);
 }
 
 function markId(
@@ -52,6 +60,7 @@ export async function markMedDosesGiven(input: {
       markedAt,
     };
     memoryStore.set(id, row);
+    tombstoneStore.delete(id);
     saved.push(row);
   }
   persist();
@@ -92,9 +101,24 @@ export async function clearMedDoseGiven(
   medicationId: string,
   dateKey: string,
 ): Promise<void> {
-  memoryStore.delete(markId(patientId, medicationId, dateKey));
+  const id = markId(patientId, medicationId, dateKey);
+  memoryStore.delete(id);
+  tombstoneStore.set(id, {
+    patientId,
+    medicationId,
+    dateKey,
+    clearedAt: new Date().toISOString(),
+  });
   persist();
   scheduleVaultHostPushFromStore();
+}
+
+export async function listMedDoseMarksCleared(
+  dateKey: string,
+): Promise<
+  Array<{ patientId: string; medicationId: string; dateKey: string; clearedAt: string }>
+> {
+  return [...tombstoneStore.values()].filter((r) => r.dateKey === dateKey);
 }
 
 export async function setMedDoseGiven(input: {
@@ -120,5 +144,7 @@ export async function setMedDoseGiven(input: {
 
 export function __resetMedDosesForTests(): void {
   memoryStore.clear();
+  tombstoneStore.clear();
   clearWebLocalMap(STORAGE_KEY);
+  clearWebLocalMap(TOMBSTONE_KEY);
 }

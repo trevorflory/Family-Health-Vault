@@ -21,9 +21,28 @@ CREATE INDEX IF NOT EXISTS idx_med_doses_patient_date
   ON MedDoseMarks(patientId, dateKey);
 `;
 
+const MED_DOSE_TOMBSTONES_DDL = `
+CREATE TABLE IF NOT EXISTS MedDoseTombstones (
+  id TEXT PRIMARY KEY NOT NULL,
+  patientId TEXT NOT NULL,
+  medicationId TEXT NOT NULL,
+  dateKey TEXT NOT NULL,
+  clearedAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_med_dose_tombstones_date
+  ON MedDoseTombstones(dateKey);
+`;
+
 async function ensureTable(): Promise<void> {
   const db = await getHealthcareDb();
-  await db.execAsync(MED_DOSES_DDL);
+  await db.execAsync(`${MED_DOSES_DDL}\n${MED_DOSE_TOMBSTONES_DDL}`);
+}
+
+export interface MedDoseClearedMark {
+  patientId: string;
+  medicationId: string;
+  dateKey: string;
+  clearedAt: string;
 }
 
 function markId(
@@ -60,6 +79,9 @@ export async function markMedDosesGiven(input: {
        VALUES (?, ?, ?, ?, ?)`,
       [row.id, row.patientId, row.medicationId, row.dateKey, row.markedAt],
     );
+    await db.runAsync(`DELETE FROM MedDoseTombstones WHERE id = ?`, [
+      row.id,
+    ]);
     saved.push(row);
   }
   return saved;
@@ -114,9 +136,25 @@ export async function clearMedDoseGiven(
 ): Promise<void> {
   await ensureTable();
   const db = await getHealthcareDb();
-  await db.runAsync(`DELETE FROM MedDoseMarks WHERE id = ?`, [
-    markId(patientId, medicationId, dateKey),
-  ]);
+  const id = markId(patientId, medicationId, dateKey);
+  await db.runAsync(`DELETE FROM MedDoseMarks WHERE id = ?`, [id]);
+  await db.runAsync(
+    `INSERT OR REPLACE INTO MedDoseTombstones
+      (id, patientId, medicationId, dateKey, clearedAt) VALUES (?, ?, ?, ?, ?)`,
+    [id, patientId, medicationId, dateKey, new Date().toISOString()],
+  );
+}
+
+export async function listMedDoseMarksCleared(
+  dateKey: string,
+): Promise<MedDoseClearedMark[]> {
+  await ensureTable();
+  const db = await getHealthcareDb();
+  return db.getAllAsync<MedDoseClearedMark>(
+    `SELECT patientId, medicationId, dateKey, clearedAt
+     FROM MedDoseTombstones WHERE dateKey = ?`,
+    [dateKey],
+  );
 }
 
 export async function setMedDoseGiven(input: {

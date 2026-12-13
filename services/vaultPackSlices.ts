@@ -3,10 +3,19 @@
  * Current adapters call existing db/* modules; keep VaultPackV1 JSON stable.
  */
 
-import { listAgendaItemsDone, setAgendaItemDone } from '../db/agendaMarks';
 import {
+  listAgendaItemsCleared,
+  listAgendaItemsDone,
+  setAgendaItemDone,
+  clearAgendaItemDone,
+  type AgendaClearedMark,
+} from '../db/agendaMarks';
+import {
+  listAppointmentTombstones,
   listAppointmentsForPatient,
   upsertAppointment,
+  deleteAppointment,
+  type AppointmentTombstone,
 } from '../db/appointments';
 import { listAllFOIRequests, saveFOIRequest } from '../db/foiRequests';
 import {
@@ -14,8 +23,11 @@ import {
   upsertMedicalEventRecord,
 } from '../db/medicalEvents';
 import {
+  clearMedDoseGiven,
+  listMedDoseMarksCleared,
   listMedDoseMarksForDate,
   setMedDoseGiven,
+  type MedDoseClearedMark,
   type MedDoseMark,
 } from '../db/medDoses';
 import { listPatientStories, setPatientStory } from '../db/patientStory';
@@ -68,6 +80,10 @@ export interface VaultPackDomainSlices {
   medicalEvents: MedicalEventRecord[];
   /** Optional — absent on older packs; import always tolerates. */
   visitGoals?: VisitGoalDraft[];
+  /** Deletion markers so removes propagate instead of resurrecting. */
+  appointmentTombstones?: AppointmentTombstone[];
+  agendaClearedToday?: AgendaClearedMark[];
+  medDoseClearedToday?: MedDoseClearedMark[];
 }
 
 export async function exportPackDomainSlices(
@@ -107,6 +123,9 @@ export async function exportPackDomainSlices(
     medicalEvents: (await listAllMedicalEvents()).filter((e) =>
       patientIds.includes(e.patientId),
     ),
+    appointmentTombstones: await listAppointmentTombstones(),
+    agendaClearedToday: await listAgendaItemsCleared(dateKey),
+    medDoseClearedToday: await listMedDoseMarksCleared(dateKey),
   };
   if (includeVisitGoalsInPackExport()) {
     slices.visitGoals = (await listVisitGoals()).filter((g) =>
@@ -158,6 +177,12 @@ export async function importPackDomainSlices(
       applied.push(`appt:${a.appointmentId}`);
     }
   }
+  for (const t of slices.appointmentTombstones ?? []) {
+    if (t?.appointmentId) {
+      await deleteAppointment(t.appointmentId);
+      applied.push(`apptTombstone:${t.appointmentId}`);
+    }
+  }
   for (const w of slices.wearables) {
     if (w?.patientId && Array.isArray(w.rows) && w.rows.length) {
       await upsertWearableAggregates(w.patientId, w.rows);
@@ -172,6 +197,12 @@ export async function importPackDomainSlices(
     });
   }
   if (slices.agendaDoneToday.length) applied.push('agendaDone');
+  for (const cleared of slices.agendaClearedToday ?? []) {
+    if (cleared?.itemId && cleared.dateKey) {
+      await clearAgendaItemDone(cleared.itemId, cleared.dateKey);
+      applied.push(`agendaCleared:${cleared.itemId}`);
+    }
+  }
 
   for (const row of slices.foiRequests) {
     if (!row?.id || !row.patientId || !row.payloadJson) continue;
@@ -199,6 +230,16 @@ export async function importPackDomainSlices(
       given: true,
     });
     applied.push(`medDose:${mark.id ?? mark.medicationId}`);
+  }
+  for (const cleared of slices.medDoseClearedToday ?? []) {
+    if (cleared?.patientId && cleared.medicationId && cleared.dateKey) {
+      await clearMedDoseGiven(
+        cleared.patientId,
+        cleared.medicationId,
+        cleared.dateKey,
+      );
+      applied.push(`medDoseCleared:${cleared.medicationId}`);
+    }
   }
 
   for (const ev of slices.medicalEvents) {
