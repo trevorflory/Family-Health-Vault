@@ -17,7 +17,7 @@ import type { MedicationRecord } from '../types/triage811';
 import type { ProfileOverride } from '../db/profileOverrides';
 import type { MedDoseClearedMark, MedDoseMark } from '../db/medDoses';
 import type { AppointmentTombstone } from '../db/appointments';
-import type { AgendaClearedMark } from '../db/agendaMarks';
+import type { AgendaClearedMark, AgendaDoneMark } from '../db/agendaMarks';
 import type { VisitGoalDraft } from '../db/visitGoals';
 import type { WearableDailyAggregate } from './wearables/retentionPolicy';
 import {
@@ -49,9 +49,13 @@ export interface VaultPackV1 {
   stories: PatientStory[];
   profileOverrides: ProfileOverride[];
   medOverrides: Array<{ patientId: string; meds: MedicationRecord[] }>;
-  appointments: Array<DigestAppointment & { patientId: string }>;
+  appointments: Array<
+    DigestAppointment & { patientId: string; updatedAt?: string }
+  >;
   wearables: Array<{ patientId: string; rows: WearableDailyAggregate[] }>;
   agendaDoneToday: string[];
+  /** Full done-marks with original timestamps — LWW on import. Optional for old packs. */
+  agendaDoneMarks?: AgendaDoneMark[];
   /** FOI request rows (payloadJson may contain PHI — local LAN only). */
   foiRequests: FOIRequestRecord[];
   /** Today's med-dose given marks. */
@@ -123,6 +127,9 @@ export function parseVaultPack(raw: unknown): VaultPackV1 | null {
     appointments: Array.isArray(o.appointments) ? o.appointments : [],
     wearables: Array.isArray(o.wearables) ? o.wearables : [],
     agendaDoneToday: Array.isArray(o.agendaDoneToday) ? o.agendaDoneToday : [],
+    agendaDoneMarks: Array.isArray(o.agendaDoneMarks)
+      ? o.agendaDoneMarks
+      : undefined,
     foiRequests: Array.isArray(o.foiRequests) ? o.foiRequests : [],
     medDoseMarksToday: Array.isArray(o.medDoseMarksToday)
       ? o.medDoseMarksToday

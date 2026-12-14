@@ -33,15 +33,31 @@ CREATE INDEX IF NOT EXISTS idx_appointments_starts
 
 const APPOINTMENT_TOMBSTONES_DDL = `
 CREATE TABLE IF NOT EXISTS AppointmentTombstones (
-  appointmentId TEXT PRIMARY KEY NOT NULL,
+  appointmentId TEXT NOT NULL,
   patientId TEXT NOT NULL,
-  deletedAt TEXT NOT NULL
+  deletedAt TEXT NOT NULL,
+  PRIMARY KEY (patientId, appointmentId)
 );
 `;
+
+let tombstonesSchemaChecked = false;
 
 async function ensureTable(): Promise<void> {
   const db = await getHealthcareDb();
   await db.execAsync(`${APPOINTMENTS_DDL}\n${APPOINTMENT_TOMBSTONES_DDL}`);
+  if (tombstonesSchemaChecked) return;
+  tombstonesSchemaChecked = true;
+  // One-time migration: early tombstone builds used appointmentId as the
+  // sole PK, which cannot hold deletions for two patients sharing an id.
+  const cols = await db.getAllAsync<{ name: string; pk: number }>(
+    `PRAGMA table_info(AppointmentTombstones)`,
+  );
+  const pkCols = cols.filter((c) => c.pk > 0).map((c) => c.name);
+  if (!(pkCols.includes('patientId') && pkCols.length === 2)) {
+    await db.execAsync(
+      `DROP TABLE AppointmentTombstones;\n${APPOINTMENT_TOMBSTONES_DDL}`,
+    );
+  }
 }
 
 export interface AppointmentTombstone {
@@ -66,11 +82,21 @@ function rowToAppointment(row: AppointmentRecord): DigestAppointment {
 
 export async function upsertAppointment(
   patientId: string,
-  appointment: DigestAppointment,
+  appointment: DigestAppointment & { updatedAt?: string },
 ): Promise<DigestAppointment> {
   await ensureTable();
   const db = await getHealthcareDb();
-  const updatedAt = new Date().toISOString();
+  const incomingUpdatedAt = appointment.updatedAt;
+  if (incomingUpdatedAt) {
+    const existing = await db.getFirstAsync<{ updatedAt: string }>(
+      `SELECT updatedAt FROM Appointments WHERE appointmentId = ?`,
+      [appointment.appointmentId],
+    );
+    if (existing && existing.updatedAt > incomingUpdatedAt) {
+      return { ...appointment, source: appointment.source ?? 'VAULT' };
+    }
+  }
+  const updatedAt = incomingUpdatedAt ?? new Date().toISOString();
   const source = appointment.source ?? 'VAULT';
   await db.runAsync(
     `INSERT OR REPLACE INTO Appointments
@@ -92,10 +118,29 @@ export async function upsertAppointment(
     ],
   );
   await db.runAsync(
-    `DELETE FROM AppointmentTombstones WHERE appointmentId = ?`,
-    [appointment.appointmentId],
+    `DELETE FROM AppointmentTombstones WHERE appointmentId = ? AND patientId = ?`,
+    [appointment.appointmentId, patientId],
   );
   return { ...appointment, source };
+}
+
+/** Rows including updatedAt — used by vault-pack export for LWW import. */
+export async function listAppointmentRowsForPatient(
+  patientId: string,
+): Promise<Array<DigestAppointment & { patientId: string; updatedAt: string }>> {
+  await ensureTable();
+  const db = await getHealthcareDb();
+  const rows = await db.getAllAsync<AppointmentRecord>(
+    `SELECT appointmentId, patientId, title, startsAt, endsAt, location,
+            preparationAlert, clinicianName, source, externalCalendarEventId, updatedAt
+     FROM Appointments WHERE patientId = ? ORDER BY startsAt ASC`,
+    [patientId],
+  );
+  return rows.map((row) => ({
+    ...rowToAppointment(row),
+    patientId: row.patientId,
+    updatedAt: row.updatedAt,
+  }));
 }
 
 export async function upsertAppointments(
@@ -130,9 +175,24 @@ async function recordAppointmentTombstone(
 ): Promise<void> {
   const db = await getHealthcareDb();
   await db.runAsync(
-    `INSERT OR REPLACE INTO AppointmentTombstones
-      (appointmentId, patientId, deletedAt) VALUES (?, ?, ?)`,
+    `INSERT INTO AppointmentTombstones
+      (appointmentId, patientId, deletedAt) VALUES (?, ?, ?)
+     ON CONFLICT(patientId, appointmentId) DO UPDATE SET
+       deletedAt = excluded.deletedAt
+       WHERE excluded.deletedAt > AppointmentTombstones.deletedAt`,
     [appointmentId, patientId, deletedAt],
+  );
+}
+
+async function getAppointmentTombstone(
+  appointmentId: string,
+  patientId: string,
+): Promise<{ deletedAt: string } | null> {
+  const db = await getHealthcareDb();
+  return db.getFirstAsync<{ deletedAt: string }>(
+    `SELECT deletedAt FROM AppointmentTombstones
+     WHERE appointmentId = ? AND patientId = ?`,
+    [appointmentId, patientId],
   );
 }
 
@@ -156,8 +216,10 @@ export async function deleteAppointment(appointmentId: string): Promise<void> {
 
 /**
  * Apply a tombstone received via vault-pack sync.
- * Last-writer-wins: skipped when the local row is newer than the deletion,
- * or when the tombstone names a different patient than the local row.
+ * Last-writer-wins per (patientId, appointmentId): skipped when the local
+ * row is newer than the deletion. A tombstone for a different patient is
+ * still recorded (without touching the local row) so the deletion survives
+ * for the patient it actually belongs to.
  */
 export async function applyAppointmentTombstone(
   tombstone: AppointmentTombstone,
@@ -171,24 +233,34 @@ export async function applyAppointmentTombstone(
     `SELECT patientId, updatedAt FROM Appointments WHERE appointmentId = ?`,
     [tombstone.appointmentId],
   );
-  if (existing) {
-    if (
-      tombstone.patientId &&
-      existing.patientId &&
-      existing.patientId !== tombstone.patientId
-    ) {
-      return false;
-    }
-    if (existing.updatedAt > tombstone.deletedAt) {
-      return false;
-    }
-  }
-  await db.runAsync(`DELETE FROM Appointments WHERE appointmentId = ?`, [
+  const patientId = tombstone.patientId || existing?.patientId || '';
+  const prior = await getAppointmentTombstone(
     tombstone.appointmentId,
-  ]);
+    patientId,
+  );
+  if (prior && prior.deletedAt >= tombstone.deletedAt) {
+    return true;
+  }
+  const patientMismatch = Boolean(
+    tombstone.patientId &&
+      existing?.patientId &&
+      existing.patientId !== tombstone.patientId,
+  );
+  if (
+    existing &&
+    !patientMismatch &&
+    existing.updatedAt > tombstone.deletedAt
+  ) {
+    return false;
+  }
+  if (!patientMismatch) {
+    await db.runAsync(`DELETE FROM Appointments WHERE appointmentId = ?`, [
+      tombstone.appointmentId,
+    ]);
+  }
   await recordAppointmentTombstone(
     tombstone.appointmentId,
-    tombstone.patientId || existing?.patientId || '',
+    patientId,
     tombstone.deletedAt,
   );
   return true;
@@ -196,12 +268,13 @@ export async function applyAppointmentTombstone(
 
 export async function clearAppointmentTombstone(
   appointmentId: string,
+  patientId = '',
 ): Promise<void> {
   await ensureTable();
   const db = await getHealthcareDb();
   await db.runAsync(
-    `DELETE FROM AppointmentTombstones WHERE appointmentId = ?`,
-    [appointmentId],
+    `DELETE FROM AppointmentTombstones WHERE appointmentId = ? AND patientId = ?`,
+    [appointmentId, patientId],
   );
 }
 

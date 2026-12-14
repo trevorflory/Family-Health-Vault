@@ -142,6 +142,19 @@ export async function listAgendaItemsCleared(
   return rows;
 }
 
+/** Full done-mark rows including markedAt — vault-pack export. */
+export async function listAgendaDoneMarks(
+  dateKey: string,
+): Promise<AgendaDoneMark[]> {
+  await ensureTable();
+  const db = await getHealthcareDb();
+  return db.getAllAsync<AgendaDoneMark>(
+    `SELECT id, itemId, dateKey, markedAt FROM AgendaDoneMarks
+     WHERE dateKey = ?`,
+    [dateKey],
+  );
+}
+
 export async function listAgendaItemsDone(dateKey: string): Promise<string[]> {
   await ensureTable();
   const db = await getHealthcareDb();

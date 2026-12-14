@@ -112,6 +112,13 @@ export async function listAgendaItemsCleared(
   );
 }
 
+/** Full done-mark rows including markedAt — vault-pack export. */
+export async function listAgendaDoneMarks(
+  dateKey: string,
+): Promise<AgendaDoneMark[]> {
+  return [...memoryStore.values()].filter((r) => r.dateKey === dateKey);
+}
+
 export async function listAgendaItemsDone(dateKey: string): Promise<string[]> {
   return [...memoryStore.values()]
     .filter((r) => r.dateKey === dateKey)

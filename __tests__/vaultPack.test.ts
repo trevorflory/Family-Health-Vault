@@ -3,13 +3,13 @@ jest.mock('../db/medicalEvents', () => ({
   upsertMedicalEventRecord: jest.fn(async (r: unknown) => r),
 }));
 jest.mock('../db/agendaMarks', () => ({
-  listAgendaItemsDone: jest.fn(async () => []),
+  listAgendaDoneMarks: jest.fn(async () => []),
   listAgendaItemsCleared: jest.fn(async () => []),
-  setAgendaItemDone: jest.fn(async () => {}),
+  markAgendaItemDone: jest.fn(async () => ({})),
   applyAgendaClearedMark: jest.fn(async () => true),
 }));
 jest.mock('../db/appointments', () => ({
-  listAppointmentsForPatient: jest.fn(async () => []),
+  listAppointmentRowsForPatient: jest.fn(async () => []),
   listAppointmentTombstones: jest.fn(async () => []),
   upsertAppointment: jest.fn(async (_p: string, a: unknown) => a),
   applyAppointmentTombstone: jest.fn(async () => true),
@@ -21,7 +21,7 @@ jest.mock('../db/foiRequests', () => ({
 jest.mock('../db/medDoses', () => ({
   listMedDoseMarksForDate: jest.fn(async () => []),
   listMedDoseMarksCleared: jest.fn(async () => []),
-  setMedDoseGiven: jest.fn(async () => {}),
+  markMedDosesGiven: jest.fn(async () => []),
   applyMedDoseClearedMark: jest.fn(async () => true),
 }));
 jest.mock('../db/patientStory', () => ({
