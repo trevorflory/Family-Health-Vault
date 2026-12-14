@@ -20,6 +20,7 @@ import {
   issueCaregiverUploadLink,
   uploadLinkPath,
 } from '../../../services/caregiverUploadLink';
+import { scheduleVaultHostPush } from '../../../services/vaultPack';
 import { issueDelegateGrant } from '../../../services/delegateAccess';
 import {
   checkPermission,
@@ -193,6 +194,7 @@ export default function ProxyAccessScreen() {
         issuedByCaregiverId: DEMO_CAREGIVER_ID,
         label: 'Lab drop (demo)',
       });
+      scheduleVaultHostPush();
       Alert.alert(
         'Upload link issued',
         `Anyone with the link can paste a lab/PDF text for caregiver review only (expires ${grant.expiresAtISO.slice(0, 10)}).`,

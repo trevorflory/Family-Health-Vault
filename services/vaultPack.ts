@@ -19,6 +19,7 @@ import type { MedDoseClearedMark, MedDoseMark } from '../db/medDoses';
 import type { AppointmentTombstone } from '../db/appointments';
 import type { AgendaClearedMark, AgendaDoneMark } from '../db/agendaMarks';
 import type { VisitGoalDraft } from '../db/visitGoals';
+import type { CaregiverUploadGrant } from './caregiverUploadLink';
 import type { WearableDailyAggregate } from './wearables/retentionPolicy';
 import {
   getOrCreateVaultDeviceId,
@@ -71,6 +72,8 @@ export interface VaultPackV1 {
   appointmentTombstones?: AppointmentTombstone[];
   agendaClearedToday?: AgendaClearedMark[];
   medDoseClearedToday?: MedDoseClearedMark[];
+  /** Live upload-link grants — forwarded links resolve on paired devices. */
+  uploadGrants?: CaregiverUploadGrant[];
 }
 
 function localDateKey(d = new Date()): string {
@@ -145,6 +148,7 @@ export function parseVaultPack(raw: unknown): VaultPackV1 | null {
     medDoseClearedToday: Array.isArray(o.medDoseClearedToday)
       ? o.medDoseClearedToday
       : undefined,
+    uploadGrants: Array.isArray(o.uploadGrants) ? o.uploadGrants : undefined,
   };
 }
 

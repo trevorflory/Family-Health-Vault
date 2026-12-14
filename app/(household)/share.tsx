@@ -11,6 +11,7 @@ import {
   issueCaregiverUploadLink,
   uploadLinkPath,
 } from '../../services/caregiverUploadLink';
+import { scheduleVaultHostPush } from '../../services/vaultPack';
 import { issueDelegateGrant } from '../../services/delegateAccess';
 import {
   listHouseholdScopePeople,
@@ -108,6 +109,7 @@ export default function HouseholdShareScreen() {
       issuedByCaregiverId: DEMO_CAREGIVER_ID,
       label: `Lab drop · ${nickname}`,
     });
+    scheduleVaultHostPush();
     pinHouseholdScopeToPatient(patientId);
     Alert.alert('Lab drop link', `Share with someone helping ${nickname}.`, [
       {

@@ -31,6 +31,11 @@ import {
   type MedDoseClearedMark,
   type MedDoseMark,
 } from '../db/medDoses';
+import {
+  listUploadGrants,
+  registerUploadGrant,
+  type CaregiverUploadGrant,
+} from './caregiverUploadLink';
 import { listPatientStories, setPatientStory } from '../db/patientStory';
 import {
   getProfileOverride,
@@ -89,6 +94,8 @@ export interface VaultPackDomainSlices {
   appointmentTombstones?: AppointmentTombstone[];
   agendaClearedToday?: AgendaClearedMark[];
   medDoseClearedToday?: MedDoseClearedMark[];
+  /** Live upload-link grants so forwarded links resolve on paired devices. */
+  uploadGrants?: CaregiverUploadGrant[];
 }
 
 /** Cleared-mark tombstones younger than this still ship in packs. */
@@ -139,6 +146,7 @@ export async function exportPackDomainSlices(
     appointmentTombstones: await listAppointmentTombstones(),
     agendaClearedToday: await listAgendaItemsCleared(clearedSinceISO),
     medDoseClearedToday: await listMedDoseMarksCleared(clearedSinceISO),
+    uploadGrants: listUploadGrants(),
   };
   if (includeVisitGoalsInPackExport()) {
     slices.visitGoals = (await listVisitGoals()).filter((g) =>
@@ -256,6 +264,12 @@ export async function importPackDomainSlices(
     if (cleared?.patientId && cleared.medicationId && cleared.dateKey) {
       await applyMedDoseClearedMark(cleared);
       applied.push(`medDoseCleared:${cleared.medicationId}`);
+    }
+  }
+
+  for (const grant of slices.uploadGrants ?? []) {
+    if (registerUploadGrant(grant)) {
+      applied.push('uploadGrant');
     }
   }
 
