@@ -59,6 +59,10 @@ export async function markMedDosesGiven(input: {
       dateKey: input.dateKey,
       markedAt,
     };
+    const tombstone = tombstoneStore.get(id);
+    if (tombstone && tombstone.clearedAt > markedAt) {
+      continue;
+    }
     memoryStore.set(id, row);
     tombstoneStore.delete(id);
     saved.push(row);
@@ -100,6 +104,7 @@ export async function clearMedDoseGiven(
   patientId: string,
   medicationId: string,
   dateKey: string,
+  clearedAt?: string,
 ): Promise<void> {
   const id = markId(patientId, medicationId, dateKey);
   memoryStore.delete(id);
@@ -107,18 +112,51 @@ export async function clearMedDoseGiven(
     patientId,
     medicationId,
     dateKey,
-    clearedAt: new Date().toISOString(),
+    clearedAt: clearedAt ?? new Date().toISOString(),
   });
   persist();
   scheduleVaultHostPushFromStore();
 }
 
+/**
+ * Apply a cleared dose mark received via vault-pack sync
+ * (last-writer-wins). Skipped when the local mark is newer than the clear.
+ */
+export async function applyMedDoseClearedMark(cleared: {
+  patientId: string;
+  medicationId: string;
+  dateKey: string;
+  clearedAt: string;
+}): Promise<boolean> {
+  const id = markId(cleared.patientId, cleared.medicationId, cleared.dateKey);
+  const existing = memoryStore.get(id);
+  if (existing && existing.markedAt > cleared.clearedAt) {
+    return false;
+  }
+  const tombstone = tombstoneStore.get(id);
+  if (tombstone && tombstone.clearedAt >= cleared.clearedAt) {
+    return true;
+  }
+  memoryStore.delete(id);
+  tombstoneStore.set(id, {
+    patientId: cleared.patientId,
+    medicationId: cleared.medicationId,
+    dateKey: cleared.dateKey,
+    clearedAt: cleared.clearedAt,
+  });
+  persist();
+  scheduleVaultHostPushFromStore();
+  return true;
+}
+
 export async function listMedDoseMarksCleared(
-  dateKey: string,
+  sinceISO?: string,
 ): Promise<
   Array<{ patientId: string; medicationId: string; dateKey: string; clearedAt: string }>
 > {
-  return [...tombstoneStore.values()].filter((r) => r.dateKey === dateKey);
+  return [...tombstoneStore.values()].filter(
+    (r) => !sinceISO || r.clearedAt >= sinceISO,
+  );
 }
 
 export async function setMedDoseGiven(input: {

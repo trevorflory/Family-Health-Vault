@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -12,7 +12,9 @@ import {
 import {
   acceptUploadDrop,
   resolveUploadLink,
+  type CaregiverUploadGrant,
 } from '../../services/caregiverUploadLink';
+import { pullVaultPackFromHost } from '../../services/vaultPack';
 
 /**
  * Public drop page for a short-lived caregiver upload token.
@@ -20,13 +22,43 @@ import {
  */
 export default function CaregiverUploadDropScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
-  const grant = useMemo(
-    () => (typeof token === 'string' ? resolveUploadLink(token) : null),
-    [token],
-  );
+  const [grant, setGrant] = useState<CaregiverUploadGrant | null>(null);
+  const [checked, setChecked] = useState(false);
   const [fileName, setFileName] = useState('lab-report.txt');
   const [rawText, setRawText] = useState('');
   const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    if (typeof token !== 'string' || !token) {
+      setChecked(true);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      let resolved = resolveUploadLink(token);
+      if (!resolved) {
+        // Grants arrive via vault-pack sync — pull once so forwarded
+        // links resolve on a paired browser that hasn't synced yet.
+        await pullVaultPackFromHost().catch(() => null);
+        resolved = resolveUploadLink(token);
+      }
+      if (!cancelled) {
+        setGrant(resolved);
+        setChecked(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  if (!checked) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.lede}>Checking link…</Text>
+      </View>
+    );
+  }
 
   if (!grant) {
     return (

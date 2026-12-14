@@ -59,6 +59,14 @@ export async function markAgendaItemDone(input: {
     dateKey: input.dateKey,
     markedAt,
   };
+  // A newer clear wins over a stale done-mark arriving via sync.
+  const tombstone = await db.getFirstAsync<{ clearedAt: string }>(
+    `SELECT clearedAt FROM AgendaDoneTombstones WHERE id = ?`,
+    [id],
+  );
+  if (tombstone && tombstone.clearedAt > markedAt) {
+    return row;
+  }
   await db.runAsync(
     `INSERT OR REPLACE INTO AgendaDoneMarks (id, itemId, dateKey, markedAt)
      VALUES (?, ?, ?, ?)`,
@@ -74,6 +82,7 @@ export async function markAgendaItemDone(input: {
 export async function clearAgendaItemDone(
   itemId: string,
   dateKey: string,
+  clearedAt?: string,
 ): Promise<void> {
   await ensureTable();
   const db = await getHealthcareDb();
@@ -82,12 +91,40 @@ export async function clearAgendaItemDone(
   await db.runAsync(
     `INSERT OR REPLACE INTO AgendaDoneTombstones
       (id, itemId, dateKey, clearedAt) VALUES (?, ?, ?, ?)`,
-    [id, itemId, dateKey, new Date().toISOString()],
+    [id, itemId, dateKey, clearedAt ?? new Date().toISOString()],
   );
 }
 
+/**
+ * Apply a cleared mark received via vault-pack sync (last-writer-wins).
+ * Skipped when the local done-mark is newer than the clear.
+ */
+export async function applyAgendaClearedMark(
+  cleared: AgendaClearedMark,
+): Promise<boolean> {
+  await ensureTable();
+  const db = await getHealthcareDb();
+  const id = rowId(cleared.itemId, cleared.dateKey);
+  const existing = await db.getFirstAsync<{ markedAt: string }>(
+    `SELECT markedAt FROM AgendaDoneMarks WHERE id = ?`,
+    [id],
+  );
+  if (existing && existing.markedAt > cleared.clearedAt) {
+    return false;
+  }
+  const tombstone = await db.getFirstAsync<{ clearedAt: string }>(
+    `SELECT clearedAt FROM AgendaDoneTombstones WHERE id = ?`,
+    [id],
+  );
+  if (tombstone && tombstone.clearedAt >= cleared.clearedAt) {
+    return true;
+  }
+  await clearAgendaItemDone(cleared.itemId, cleared.dateKey, cleared.clearedAt);
+  return true;
+}
+
 export async function listAgendaItemsCleared(
-  dateKey: string,
+  sinceISO?: string,
 ): Promise<AgendaClearedMark[]> {
   await ensureTable();
   const db = await getHealthcareDb();
@@ -96,11 +133,26 @@ export async function listAgendaItemsCleared(
     dateKey: string;
     clearedAt: string;
   }>(
-    `SELECT itemId, dateKey, clearedAt FROM AgendaDoneTombstones
+    sinceISO
+      ? `SELECT itemId, dateKey, clearedAt FROM AgendaDoneTombstones
+         WHERE clearedAt >= ?`
+      : `SELECT itemId, dateKey, clearedAt FROM AgendaDoneTombstones`,
+    sinceISO ? [sinceISO] : [],
+  );
+  return rows;
+}
+
+/** Full done-mark rows including markedAt — vault-pack export. */
+export async function listAgendaDoneMarks(
+  dateKey: string,
+): Promise<AgendaDoneMark[]> {
+  await ensureTable();
+  const db = await getHealthcareDb();
+  return db.getAllAsync<AgendaDoneMark>(
+    `SELECT id, itemId, dateKey, markedAt FROM AgendaDoneMarks
      WHERE dateKey = ?`,
     [dateKey],
   );
-  return rows;
 }
 
 export async function listAgendaItemsDone(dateKey: string): Promise<string[]> {

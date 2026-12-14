@@ -48,6 +48,10 @@ export async function markAgendaItemDone(input: {
     dateKey: input.dateKey,
     markedAt,
   };
+  const tombstone = tombstoneStore.get(id);
+  if (tombstone && tombstone.clearedAt > markedAt) {
+    return row;
+  }
   memoryStore.set(id, row);
   tombstoneStore.delete(id);
   persist();
@@ -58,22 +62,61 @@ export async function markAgendaItemDone(input: {
 export async function clearAgendaItemDone(
   itemId: string,
   dateKey: string,
+  clearedAt?: string,
 ): Promise<void> {
   const id = rowId(itemId, dateKey);
   memoryStore.delete(id);
   tombstoneStore.set(id, {
     itemId,
     dateKey,
-    clearedAt: new Date().toISOString(),
+    clearedAt: clearedAt ?? new Date().toISOString(),
   });
   persist();
   scheduleVaultHostPushFromStore();
 }
 
+/**
+ * Apply a cleared mark received via vault-pack sync (last-writer-wins).
+ * Skipped when the local done-mark is newer than the clear.
+ */
+export async function applyAgendaClearedMark(cleared: {
+  itemId: string;
+  dateKey: string;
+  clearedAt: string;
+}): Promise<boolean> {
+  const id = rowId(cleared.itemId, cleared.dateKey);
+  const existing = memoryStore.get(id);
+  if (existing && existing.markedAt > cleared.clearedAt) {
+    return false;
+  }
+  const tombstone = tombstoneStore.get(id);
+  if (tombstone && tombstone.clearedAt >= cleared.clearedAt) {
+    return true;
+  }
+  memoryStore.delete(id);
+  tombstoneStore.set(id, {
+    itemId: cleared.itemId,
+    dateKey: cleared.dateKey,
+    clearedAt: cleared.clearedAt,
+  });
+  persist();
+  scheduleVaultHostPushFromStore();
+  return true;
+}
+
 export async function listAgendaItemsCleared(
-  dateKey: string,
+  sinceISO?: string,
 ): Promise<Array<{ itemId: string; dateKey: string; clearedAt: string }>> {
-  return [...tombstoneStore.values()].filter((r) => r.dateKey === dateKey);
+  return [...tombstoneStore.values()].filter(
+    (r) => !sinceISO || r.clearedAt >= sinceISO,
+  );
+}
+
+/** Full done-mark rows including markedAt — vault-pack export. */
+export async function listAgendaDoneMarks(
+  dateKey: string,
+): Promise<AgendaDoneMark[]> {
+  return [...memoryStore.values()].filter((r) => r.dateKey === dateKey);
 }
 
 export async function listAgendaItemsDone(dateKey: string): Promise<string[]> {

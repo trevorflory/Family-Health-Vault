@@ -3,16 +3,16 @@ jest.mock('../db/medicalEvents', () => ({
   upsertMedicalEventRecord: jest.fn(async (r: unknown) => r),
 }));
 jest.mock('../db/agendaMarks', () => ({
-  listAgendaItemsDone: jest.fn(async () => []),
+  listAgendaDoneMarks: jest.fn(async () => []),
   listAgendaItemsCleared: jest.fn(async () => []),
-  setAgendaItemDone: jest.fn(async () => {}),
-  clearAgendaItemDone: jest.fn(async () => {}),
+  markAgendaItemDone: jest.fn(async () => ({})),
+  applyAgendaClearedMark: jest.fn(async () => true),
 }));
 jest.mock('../db/appointments', () => ({
-  listAppointmentsForPatient: jest.fn(async () => []),
+  listAppointmentRowsForPatient: jest.fn(async () => []),
   listAppointmentTombstones: jest.fn(async () => []),
   upsertAppointment: jest.fn(async (_p: string, a: unknown) => a),
-  deleteAppointment: jest.fn(async () => {}),
+  applyAppointmentTombstone: jest.fn(async () => true),
 }));
 jest.mock('../db/foiRequests', () => ({
   listAllFOIRequests: jest.fn(async () => []),
@@ -21,8 +21,8 @@ jest.mock('../db/foiRequests', () => ({
 jest.mock('../db/medDoses', () => ({
   listMedDoseMarksForDate: jest.fn(async () => []),
   listMedDoseMarksCleared: jest.fn(async () => []),
-  setMedDoseGiven: jest.fn(async () => {}),
-  clearMedDoseGiven: jest.fn(async () => {}),
+  markMedDosesGiven: jest.fn(async () => []),
+  applyMedDoseClearedMark: jest.fn(async () => true),
 }));
 jest.mock('../db/patientStory', () => ({
   listPatientStories: jest.fn(async () => []),
@@ -56,9 +56,9 @@ jest.mock('../services/vaultHostClient', () => ({
 
 import { saveFOIRequest } from '../db/foiRequests';
 import { upsertMedicalEventRecord } from '../db/medicalEvents';
-import { deleteAppointment } from '../db/appointments';
-import { clearAgendaItemDone } from '../db/agendaMarks';
-import { clearMedDoseGiven } from '../db/medDoses';
+import { applyAppointmentTombstone } from '../db/appointments';
+import { applyAgendaClearedMark } from '../db/agendaMarks';
+import { applyMedDoseClearedMark } from '../db/medDoses';
 import { setVisitGoals } from '../db/visitGoals';
 import { setVisitIdentity } from '../db/visitIdentity';
 import {
@@ -241,12 +241,18 @@ describe('vaultPack', () => {
       ],
     });
     expect(result.ok).toBe(true);
-    expect(deleteAppointment).toHaveBeenCalledWith('appt-deleted');
-    expect(clearAgendaItemDone).toHaveBeenCalledWith('item-1', '2026-10-09');
-    expect(clearMedDoseGiven).toHaveBeenCalledWith(
-      'pt-self-01',
-      'metformin',
-      '2026-10-09',
+    expect(applyAppointmentTombstone).toHaveBeenCalledWith(
+      expect.objectContaining({ appointmentId: 'appt-deleted' }),
+    );
+    expect(applyAgendaClearedMark).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: 'item-1', dateKey: '2026-10-09' }),
+    );
+    expect(applyMedDoseClearedMark).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patientId: 'pt-self-01',
+        medicationId: 'metformin',
+        dateKey: '2026-10-09',
+      }),
     );
   });
 });

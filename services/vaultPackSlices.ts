@@ -4,17 +4,18 @@
  */
 
 import {
+  applyAgendaClearedMark,
+  listAgendaDoneMarks,
   listAgendaItemsCleared,
-  listAgendaItemsDone,
-  setAgendaItemDone,
-  clearAgendaItemDone,
+  markAgendaItemDone,
   type AgendaClearedMark,
+  type AgendaDoneMark,
 } from '../db/agendaMarks';
 import {
+  applyAppointmentTombstone,
+  listAppointmentRowsForPatient,
   listAppointmentTombstones,
-  listAppointmentsForPatient,
   upsertAppointment,
-  deleteAppointment,
   type AppointmentTombstone,
 } from '../db/appointments';
 import { listAllFOIRequests, saveFOIRequest } from '../db/foiRequests';
@@ -23,13 +24,18 @@ import {
   upsertMedicalEventRecord,
 } from '../db/medicalEvents';
 import {
-  clearMedDoseGiven,
+  applyMedDoseClearedMark,
   listMedDoseMarksCleared,
   listMedDoseMarksForDate,
-  setMedDoseGiven,
+  markMedDosesGiven,
   type MedDoseClearedMark,
   type MedDoseMark,
 } from '../db/medDoses';
+import {
+  listUploadGrants,
+  registerUploadGrant,
+  type CaregiverUploadGrant,
+} from './caregiverUploadLink';
 import { listPatientStories, setPatientStory } from '../db/patientStory';
 import {
   getProfileOverride,
@@ -72,9 +78,13 @@ export interface VaultPackDomainSlices {
   stories: PatientStory[];
   profileOverrides: ProfileOverride[];
   medOverrides: Array<{ patientId: string; meds: MedicationRecord[] }>;
-  appointments: Array<DigestAppointment & { patientId: string }>;
+  appointments: Array<
+    DigestAppointment & { patientId: string; updatedAt?: string }
+  >;
   wearables: Array<{ patientId: string; rows: WearableDailyAggregate[] }>;
   agendaDoneToday: string[];
+  /** Full done-marks with original timestamps — LWW on import. Optional for old packs. */
+  agendaDoneMarks?: AgendaDoneMark[];
   foiRequests: FOIRequestRecord[];
   medDoseMarksToday: MedDoseMark[];
   medicalEvents: MedicalEventRecord[];
@@ -84,7 +94,12 @@ export interface VaultPackDomainSlices {
   appointmentTombstones?: AppointmentTombstone[];
   agendaClearedToday?: AgendaClearedMark[];
   medDoseClearedToday?: MedDoseClearedMark[];
+  /** Live upload-link grants so forwarded links resolve on paired devices. */
+  uploadGrants?: CaregiverUploadGrant[];
 }
+
+/** Cleared-mark tombstones younger than this still ship in packs. */
+const CLEARED_TOMBSTONE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 export async function exportPackDomainSlices(
   patientIds: string[],
@@ -102,7 +117,7 @@ export async function exportPackDomainSlices(
     if (ov) profileOverrides.push(ov);
     const meds = await getVaultMedOverrides(patientId);
     if (meds) medOverrides.push({ patientId, meds });
-    const appts = await listAppointmentsForPatient(patientId);
+    const appts = await listAppointmentRowsForPatient(patientId);
     for (const a of appts) {
       appointments.push({ ...a, patientId });
     }
@@ -110,6 +125,10 @@ export async function exportPackDomainSlices(
     if (rows.length) wearables.push({ patientId, rows });
   }
 
+  const clearedSinceISO = new Date(
+    Date.now() - CLEARED_TOMBSTONE_WINDOW_MS,
+  ).toISOString();
+  const agendaDoneMarks = await listAgendaDoneMarks(dateKey);
   const slices: VaultPackDomainSlices = {
     visitIdentities: await listVisitIdentities(),
     stories: await listPatientStories(),
@@ -117,15 +136,17 @@ export async function exportPackDomainSlices(
     medOverrides,
     appointments,
     wearables,
-    agendaDoneToday: await listAgendaItemsDone(dateKey),
+    agendaDoneToday: agendaDoneMarks.map((m) => m.itemId),
+    agendaDoneMarks,
     foiRequests: await listAllFOIRequests(),
     medDoseMarksToday: await listMedDoseMarksForDate(dateKey),
     medicalEvents: (await listAllMedicalEvents()).filter((e) =>
       patientIds.includes(e.patientId),
     ),
     appointmentTombstones: await listAppointmentTombstones(),
-    agendaClearedToday: await listAgendaItemsCleared(dateKey),
-    medDoseClearedToday: await listMedDoseMarksCleared(dateKey),
+    agendaClearedToday: await listAgendaItemsCleared(clearedSinceISO),
+    medDoseClearedToday: await listMedDoseMarksCleared(clearedSinceISO),
+    uploadGrants: listUploadGrants(),
   };
   if (includeVisitGoalsInPackExport()) {
     slices.visitGoals = (await listVisitGoals()).filter((g) =>
@@ -179,7 +200,7 @@ export async function importPackDomainSlices(
   }
   for (const t of slices.appointmentTombstones ?? []) {
     if (t?.appointmentId) {
-      await deleteAppointment(t.appointmentId);
+      await applyAppointmentTombstone(t);
       applied.push(`apptTombstone:${t.appointmentId}`);
     }
   }
@@ -189,17 +210,25 @@ export async function importPackDomainSlices(
       applied.push(`wear:${w.patientId}`);
     }
   }
-  for (const itemId of slices.agendaDoneToday) {
-    await setAgendaItemDone({
-      itemId,
-      dateKey: options.dateKey,
-      done: true,
-    });
+  if (slices.agendaDoneMarks?.length) {
+    for (const m of slices.agendaDoneMarks) {
+      if (!m?.itemId) continue;
+      await markAgendaItemDone({
+        itemId: m.itemId,
+        dateKey: m.dateKey || options.dateKey,
+        markedAt: m.markedAt,
+      });
+    }
+    applied.push('agendaDone');
+  } else {
+    for (const itemId of slices.agendaDoneToday) {
+      await markAgendaItemDone({ itemId, dateKey: options.dateKey });
+    }
+    if (slices.agendaDoneToday.length) applied.push('agendaDone');
   }
-  if (slices.agendaDoneToday.length) applied.push('agendaDone');
   for (const cleared of slices.agendaClearedToday ?? []) {
     if (cleared?.itemId && cleared.dateKey) {
-      await clearAgendaItemDone(cleared.itemId, cleared.dateKey);
+      await applyAgendaClearedMark(cleared);
       applied.push(`agendaCleared:${cleared.itemId}`);
     }
   }
@@ -223,22 +252,24 @@ export async function importPackDomainSlices(
 
   for (const mark of slices.medDoseMarksToday) {
     if (!mark?.patientId || !mark.medicationId || !mark.dateKey) continue;
-    await setMedDoseGiven({
+    await markMedDosesGiven({
       patientId: mark.patientId,
-      medicationId: mark.medicationId,
+      medicationIds: [mark.medicationId],
       dateKey: mark.dateKey,
-      given: true,
+      markedAt: mark.markedAt,
     });
     applied.push(`medDose:${mark.id ?? mark.medicationId}`);
   }
   for (const cleared of slices.medDoseClearedToday ?? []) {
     if (cleared?.patientId && cleared.medicationId && cleared.dateKey) {
-      await clearMedDoseGiven(
-        cleared.patientId,
-        cleared.medicationId,
-        cleared.dateKey,
-      );
+      await applyMedDoseClearedMark(cleared);
       applied.push(`medDoseCleared:${cleared.medicationId}`);
+    }
+  }
+
+  for (const grant of slices.uploadGrants ?? []) {
+    if (registerUploadGrant(grant)) {
+      applied.push('uploadGrant');
     }
   }
 
